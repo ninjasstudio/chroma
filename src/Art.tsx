@@ -1,3 +1,4 @@
+import { Resonance } from "./Resonance";
 import React, { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { line } from "d3-shape";
@@ -88,59 +89,6 @@ function Field({ palette }: { palette: string[] }) {
   }, [palette.join(), speed]);
   return <div className="field" ref={ref} />;
 }
-function Filaments({ palette }: { palette: string[] }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const { particles, waves } = useStore();
-  useEffect(() => {
-    const c = ref.current!.getContext("2d")!;
-    c.setTransform(2.25, 0, 0, 2.25, 810, 810);
-    c.clearRect(-360, -360, 720, 720);
-    const g = c.createConicGradient(-pi / 2, 0, 0);
-    [...palette, palette[0]].forEach((color, i) =>
-      g.addColorStop(i / 12, color),
-    );
-    c.strokeStyle = g;
-    c.fillStyle = g;
-    c.globalCompositeOperation = "lighter";
-    let seed = 147;
-    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    if (waves)
-      for (let k = 0; k < 82; k++) {
-        const f = k / 81;
-        c.globalAlpha = k % 13 === 0 ? 0.68 : 0.12 + rand() * 0.18;
-        c.lineWidth = k % 13 === 0 ? 0.83 : 0.42;
-        c.beginPath();
-        for (let j = 0; j <= 1080; j++) {
-          const a = (j / 1080) * tau;
-          const r =
-            245 +
-            18 * Math.sin(a * 6 + f * 4) +
-            10 * Math.cos(9 * a - f * 5) +
-            14 * Math.sin(3 * a + f * 2) +
-            6 * Math.cos(15 * a + f * 3) +
-            8 * (f - 0.5);
-          c.lineTo(Math.sin(a) * r, -Math.cos(a) * r);
-        }
-        c.stroke();
-      }
-    if (particles)
-      for (let k = 0; k < 4100; k++) {
-        const a = rand() * tau,
-          r = 251 + (rand() + rand() + rand() - 1.5) * 74;
-        c.globalAlpha = rand() ** 2 * 0.85;
-        c.beginPath();
-        c.arc(
-          Math.cos(a) * r,
-          Math.sin(a) * r,
-          rand() ** 3 * 1.1 + 0.28,
-          0,
-          tau,
-        );
-        c.fill();
-      }
-  }, [palette.join(), waves, particles]);
-  return <canvas width="1620" height="1620" ref={ref} className="silk" />;
-}
 export function Wheel() {
   const { ns, root, oct, layout, rotation, tuning, glow, mode } = useStore(),
     reduce = useReducedMotion();
@@ -207,7 +155,7 @@ export function Wheel() {
         className="art"
       >
         <Field palette={palette} />
-        <Filaments palette={palette} />
+        <Resonance palette={palette} order={order} />
       </div>
       <svg
         className="diagram"

@@ -266,3 +266,15 @@ useStore.subscribe((s) => {
   if (gain) gain.gain.value = s.volume;
   if (!s.sound) stop();
 });
+
+// Keep the inspector, sampler and animation on the same tuning.
+export function pitchFrequency(
+  n: number,
+  root: number,
+  tuning: boolean,
+  layout: number,
+) {
+  return (
+    (layout === 3 && harmonicNumber(n, root) * hz(root)) || hz(n, tuning, root)
+  );
+}

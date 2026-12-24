@@ -402,15 +402,9 @@ select:hover,
   mix-blend-mode: screen;
 }
 .silk {
-  animation: drift 17s infinite ease-in-out alternate;
-}
-@keyframes drift {
-  from {
-    transform: rotate(-3deg) scale(0.985);
-  }
-  to {
-    transform: rotate(9deg) scale(1.035);
-  }
+  inset: -12.5%;
+  width: 125%;
+  height: 125%;
 }
 .diagram {
   overflow: visible;
@@ -1061,4 +1055,40 @@ input[type="range"] {
 }
 .m4 .wheel:hover {
   animation-play-state: paused;
+}
+
+@media (min-width: 901px) {
+  .app {
+    grid-template-rows: clamp(62px, 8vh, 86px) 1fr clamp(108px, 13.5vh, 145px);
+  }
+  .m4 {
+    grid-template-rows: 1fr;
+  }
+  .scene {
+    padding: 0;
+  }
+  .wheel {
+    width: min(108%, max(531px, 78.5vh));
+  }
+  .controls {
+    position: absolute;
+    bottom: 2vh;
+    left: 0;
+    right: 0;
+    pointer-events: none;
+    gap: 8px;
+  }
+  .controls button {
+    pointer-events: auto;
+    background: #101116e0;
+  }
+  .controls .layout {
+    order: -1;
+    margin-right: auto;
+  }
+}
+@media (max-width: 900px) {
+  .wheel {
+    width: min(112%, 640px);
+  }
 }

@@ -1,8 +1,7 @@
 {
   "name": "chroma",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Interactive pitch, color and sound geometry",
   "scripts": {
     "test": "node --experimental-strip-types --test tests/*.mjs",
     "dev": "vite --host 0.0.0.0 --port 3000",
@@ -39,5 +38,6 @@
   },
   "devDependencies": {
     "prettier": "^3.10.3"
-  }
+  },
+  "private": true
 }

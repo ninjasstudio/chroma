@@ -48,7 +48,7 @@ import {
   play,
   stop,
   spelling,
-  harmonicNumber,
+  pitchFrequency,
 } from "./model";
 import "@fontsource-variable/geist";
 import "@fontsource/instrument-serif/latin-400.css";
@@ -141,11 +141,7 @@ function musicalData() {
   return {
     title,
     type,
-    freqs: ns.map(
-      (n) =>
-        (layout === 3 && harmonicNumber(n, root) * hz(root)) ||
-        hz(n, tuning, root),
-    ),
+    freqs: ns.map((n) => pitchFrequency(n, root, tuning, layout)),
     cs: ns.map((n) => colors[pc(n)]),
   };
 }
