@@ -24,6 +24,12 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: Check mobile playback, overload and mute
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory dist &
+          server=$!
+          trap 'kill "$server"' EXIT
+          CHROMIUM_PATH="$(command -v google-chrome)" npm run test:audio -- http://127.0.0.1:4173/
       - uses: actions/upload-artifact@v6
         with:
           name: chroma

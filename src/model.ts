@@ -1,3 +1,5 @@
+import { SamplePlayer } from "./player.ts";
+export { sampleCycles } from "./recording.ts";
 import { create } from "zustand";
 import { Chord, Note, Scale } from "tonal";
 import { formatHex, converter } from "culori";
@@ -202,94 +204,25 @@ export function mixColor(cs: string[], mode: number) {
   );
   return formatHex({ mode: "lrgb", r: values[0], g: values[1], b: values[2] })!;
 }
-// The edited recording contains 1,046 complete cycles. Use its decoded
-// duration so the sampler also stays in tune after device resampling.
-export const sampleCycles = 1046;
-let ctx: AudioContext,
-  buf: Promise<AudioBuffer> | undefined,
-  gain: GainNode,
-  active: { envelope: GainNode; sources: AudioBufferSourceNode[] } | undefined,
-  ticket = 0;
-
-export async function play(
-  freqs: number[],
-  hold = false,
-  phase = 0,
-  amplitude = 1,
-) {
-  if (!freqs.length) return stop();
-  const request = ++ticket;
-  if (!ctx) {
-    ctx = new AudioContext({ latencyHint: "balanced" });
-    gain = ctx.createGain();
-    gain.gain.value = useStore.getState().volume;
-    gain.connect(ctx.destination);
-  }
-  const ready = ctx.resume();
-  buf ??= fetch(import.meta.env.BASE_URL + "tone.wav?v=2")
-    .then((r) => {
-      if (!r.ok) throw new Error("Sample unavailable");
-      return r.arrayBuffer();
-    })
-    .then((b) => ctx.decodeAudioData(b));
-  let sample: AudioBuffer;
-  try {
-    [sample] = await Promise.all([buf, ready]);
-  } catch (error) {
-    if (request === ticket) {
-      buf = undefined;
-      set({ sound: false });
-      console.error("Could not start audio", error);
-    }
-    return;
-  }
-  if (request !== ticket) return;
-  stop();
-  const baseHz = sampleCycles / sample.duration;
-  const start = ctx.currentTime + 0.012;
-  const envelope = ctx.createGain();
-  envelope.gain.value = 0;
-  envelope.connect(gain);
-  // Bound even phase-aligned clusters. The recording peaks below 0.20.
-  const level =
-    amplitude * Math.min(0.9 / Math.sqrt(freqs.length), 3 / freqs.length);
-  envelope.gain.setValueAtTime(0, start);
-  envelope.gain.linearRampToValueAtTime(level, start + 0.045);
-  if (!hold) envelope.gain.setTargetAtTime(0, start + 1.15, 0.21);
-  const sources = freqs.map((f, index) => {
-    const src = ctx.createBufferSource();
-    src.buffer = sample;
-    src.playbackRate.value = f / baseHz;
-    src.loop = true;
-    src.connect(envelope);
-    src.start(start, index ? phase / 360 / baseHz : 0);
-    if (!hold) src.stop(start + 3);
-    return src;
-  });
-  active = { envelope, sources };
+const player = new SamplePlayer((error) => {
+  set({ sound: false });
+  console.error("Could not start audio", error);
+});
+export function play(freqs: number[], hold = false, phase = 0, amplitude = 1) {
+  const { sound, volume } = useStore.getState();
+  if (!sound) return;
+  player.setVolume(volume);
+  player.play({ freqs, hold, phase, amplitude });
 }
-
 export function stop() {
-  ticket++;
-  if (!active) return;
-  const { envelope, sources } = active;
-  active = undefined;
-  const t = ctx.currentTime;
-  const param = envelope.gain;
-  if (param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(t);
-  else {
-    const current = param.value;
-    param.cancelScheduledValues(t);
-    param.setValueAtTime(current, t);
-  }
-  param.linearRampToValueAtTime(0, t + 0.035);
-  for (const source of sources) source.stop(t + 0.04);
+  player.stop();
 }
 useStore.subscribe((s, previous) => {
-  if (gain && s.volume !== previous.volume)
-    gain.gain.setTargetAtTime(s.volume, ctx.currentTime, 0.015);
-  if (!s.sound && previous.sound) stop();
+  if (!s.sound && previous.sound) player.dispose();
+  if (s.volume !== previous.volume) player.setVolume(s.volume);
 });
+if (typeof window !== "undefined")
+  window.addEventListener("pagehide", () => set({ sound: false }));
 
 // Keep the inspector, sampler and animation on the same tuning.
 export function pitchFrequency(

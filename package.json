@@ -1,12 +1,13 @@
 {
   "name": "chroma",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Interactive pitch, color and sound geometry",
   "scripts": {
     "test": "node --experimental-strip-types --test tests/*.mjs",
     "dev": "vite --host 0.0.0.0 --port 3000",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --host 0.0.0.0 --port 3000 --strictPort"
+    "preview": "vite preview --host 0.0.0.0 --port 3000 --strictPort",
+    "test:audio": "node tests/audio-browser.js"
   },
   "keywords": [],
   "author": "",

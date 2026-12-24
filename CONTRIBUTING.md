@@ -8,3 +8,5 @@ Issues and pull requests are welcome. Please open an issue to discuss large chan
 4. Run `npm test` and `npm run build`. Open a pull request against main and describe what you checked.
 
 Use only assets you have permission to distribute and include their provenance. Keep audio opt-in. Please keep all discussion constructive and respectful.
+
+For audio changes, run the production preview and use `CHROMIUM_PATH=/path/to/chrome npm run test:audio` in another terminal. The test uses mobile emulation, forces a slow render, checks that only the newest request survives, and verifies that natural completion and mute both unload the player. A physical Android device is still needed for speaker and driver checks.
