@@ -82,7 +82,15 @@ export function Resonance({
       const dt = Math.min(0.06, (now - prev) / 1000);
       if (prev && dt > 0.034) slow++;
       else slow = Math.max(0, slow - 1);
-      if (slow > 10) quality = 0.64;
+      // Give the audio renderer more headroom on devices missing frame deadlines.
+      if (slow > 10 && quality === 1) {
+        quality = 0.64;
+        if (scale > 1) {
+          canvas.width = canvas.height = 900;
+          ctx.setTransform(1, 0, 0, 1, 450, 450);
+          ctx.globalCompositeOperation = "lighter";
+        }
+      }
       prev = now;
       clock += dt;
       const { ns, root, layout, tuning, waves, particles, oct, order } =

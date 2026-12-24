@@ -11,6 +11,7 @@ import {
   colors,
   mixColor,
   harmonicNumber,
+  sampleCycles,
   pitchFrequency,
 } from "../src/model.ts";
 test("Tuning and harmonic relationships", () => {
@@ -46,4 +47,29 @@ test("The visual and audible pitch source tracks octave, tuning and harmonics", 
   assert.equal(pitchFrequency(52, 48, true, 1), (5 * c) / 4);
   assert.equal(pitchFrequency(67, 48, false, 3), 3 * c);
   assert.equal(pitchFrequency(52, 48, false, 3), hz(52));
+});
+
+test("Sampler has headroom and a continuous loop boundary", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const wav = await readFile(new URL("../public/tone.wav", import.meta.url));
+  assert.equal(wav.toString("ascii", 0, 4), "RIFF");
+  assert.equal(wav.readUInt16LE(22), 1);
+  assert.equal(wav.readUInt16LE(34), 16);
+  const rate = wav.readUInt32LE(24);
+  const pcm = wav.subarray(wav.indexOf("data") + 8);
+  let crossings = 0,
+    previous = pcm.readInt16LE(pcm.length - 2),
+    peak = 0,
+    jump = 0;
+  for (let i = 0; i < pcm.length; i += 2) {
+    const value = pcm.readInt16LE(i);
+    if (previous <= 0 && value > 0) crossings++;
+    peak = Math.max(peak, Math.abs(value));
+    jump = Math.max(jump, Math.abs(value - previous));
+    previous = value;
+  }
+  assert.equal(crossings, sampleCycles);
+  assert.ok(Math.abs((crossings * rate) / (pcm.length / 2) - hz(48)) < 0.1);
+  assert.ok(peak / 32768 < 0.2);
+  assert.ok(jump / 32768 < 0.008);
 });

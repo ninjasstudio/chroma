@@ -11,7 +11,7 @@ Use Node 24 and run `npm ci` followed by `npm run dev`. Build with `npm run buil
 - Sound starts off. Play chord enables playback. Use the waveform icon for volume and optional Web MIDI input on a secure origin. Ambient loops the current voicing.
 - Spectrum exports a JSON palette. RGB uses normalized linear-light addition. Pigment mode approximates subtractive mixing with geometric mean reflectance. OKLCH uses mean lightness and chroma and a chroma-weighted circular hue.
 - Physics visualizes ideal waves at reduced animation speed. Play pair auditions the two pitches using the same sampled instrument as Harmony. The spectrum is an illustration of fundamental frequencies with illustrative amplitudes.
-- The instrument uses an original sustained middle C from Sound. The web audio buffer is a mono excerpt. Pitch classes share colors across octaves by artistic convention.
+- The instrument uses an original sustained middle C from Sound. The web audio buffer is a phase-aligned mono excerpt with a 250 ms crossfade at the loop boundary. Pitch classes share colors across octaves by artistic convention.
 
 ## Visualizing pitch
 
