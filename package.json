@@ -1,0 +1,43 @@
+{
+  "name": "chroma",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --experimental-strip-types --test tests/*.mjs",
+    "dev": "vite --host 0.0.0.0 --port 3000",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 3000 --strictPort"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/instrument-serif": "^5.3.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/culori": "^4.0.1",
+    "@types/d3-shape": "^3.2.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
+    "culori": "^4.0.2",
+    "d3-shape": "^3.2.1",
+    "lucide-react": "^1.96.0",
+    "motion": "^15.0.3",
+    "playwright": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "three": "^0.188.0",
+    "tonal": "^6.20.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3"
+  }
+}
