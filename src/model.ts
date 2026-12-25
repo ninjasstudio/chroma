@@ -342,3 +342,17 @@ export function fifthStep(step: number) {
     cents: 1200 * drift,
   };
 }
+
+// Preserve the original pitch swatch at the middle ring. Taper chroma
+// toward white and black to keep the lighter and darker bands in gamut.
+export const shades = colors.map((color) => {
+  const { l, c, h } = converter("oklch")(color)!;
+  return [0.74, 0.5, 0.25, 0, -0.22, -0.43, -0.64].map((t) =>
+    formatHex({
+      mode: "oklch",
+      h,
+      c: c * (1 - Math.abs(t)),
+      l: t > 0 ? l + (1 - l) * t : l * (1 + t),
+    })!,
+  );
+});

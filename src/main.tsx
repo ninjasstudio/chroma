@@ -1,4 +1,5 @@
 import {
+  ShadeWheel,
   FifthStudy,
   RatioWheel,
   RatioListen,
@@ -43,6 +44,7 @@ import {
   useStore,
   set,
   select,
+  shades,
   toggle,
   mixColor,
   pattern,
@@ -291,13 +293,18 @@ function App() {
       scale,
       fit,
     } = s;
-  const [lens, Lens] = useState(0),
+  const [levels, Levels] = useState<number[]>(() => Array(12).fill(3));
+  const [masked, Mask] = useState(false);
+  const [lens, Lens] = useState(3),
     [ratio, focusRatio] = useState(12);
+  const shadeMode = mode === 1 && lens === 3;
   const ratioMode = mode === 1 && lens === 2;
   const { title, type, freqs, cs: noteColors } = musicalData(),
-    cs = ratioMode
-      ? ns.map((n) => ratioColors[ratioIndex(n, tonic)])
-      : noteColors,
+    cs = shadeMode
+      ? ns.map((n) => shades[pc(n)][levels[pc(n)]])
+      : ratioMode
+        ? ns.map((n) => ratioColors[ratioIndex(n, tonic)])
+        : noteColors,
     composite = mixColor(cs, mix).toUpperCase();
   const rootName = keyName(root, tonic, scale);
   const spelled = ns.map((n) => spelling(n, root, type, rootName));
@@ -493,7 +500,11 @@ function App() {
             {
               title,
               key: names[tonic] + " " + scale,
-              mapping: ratioMode ? "16 linear ratios" : "12 pitch classes",
+              mapping: shadeMode
+                ? "OKLCH shades"
+                : ratioMode
+                  ? "16 linear ratios"
+                  : "12 pitch classes",
               notes: ns.map((n, i) => ({
                 note: spelled[i].label,
                 color: cs[i],
@@ -768,7 +779,7 @@ function App() {
   );
   const lenses = (
     <div className="lenses">
-      {["12 hues", "Fifths star", "16 ratios"].map((name, i) => (
+      {["12 hues", "Fifths star", "16 ratios", "Shades"].map((name, i) => (
         <button
           key={i}
           aria-pressed={lens === i}
@@ -841,6 +852,7 @@ function App() {
                   "The inner mask marks your scale. Each semitone turns the palette by 30°.",
                   "Seven semitones trace a star. Twelve pure fifths overshoot seven octaves by 23.46 cents.",
                   "Select a band to compare its ratio with the nearest piano note. The two dots orbit at that ratio.",
+                  "Pick a shade to add a pitch or change its lightness. Mask the chord to isolate its colors.",
                 ][lens]
               }
             </p>
@@ -1138,14 +1150,62 @@ function App() {
           <>
             {mode !== 4 && left}
             <section className="scene">
-              {ratioMode ? (
+              {shadeMode ? (
+                <ShadeWheel
+                  levels={levels}
+                  composite={composite}
+                  mask={masked}
+                  choose={(i, j) => {
+                    Levels(levels.map((v, k) => (k === i ? j : v)));
+                    if (!ns.some((n) => pc(n) === i)) toggle(oct * 12 + i);
+                    else if (levels[i] === j)
+                      select(
+                        ns.filter((n) => pc(n) !== i),
+                        pc(root) === i ? undefined : root,
+                      );
+                  }}
+                />
+              ) : ratioMode ? (
                 <RatioWheel index={ratio} focus={focusRatio} />
               ) : (
                 <Wheel star={mode === 1 && lens === 1} />
               )}
               {mode !== 4 && (
                 <div className="controls">
-                  {mode === 1 && lens === 1 ? (
+                  {shadeMode ? (
+                    <>
+                      <button
+                        className="layout"
+                        aria-pressed={masked}
+                        onClick={() => Mask(!masked)}
+                      >
+                        {masked ? "Full wheel" : "Mask chord"}
+                      </button>
+                      <button
+                        className="layout"
+                        onClick={() => {
+                          const pair = ns.length === 2 && ns[1] - ns[0] === 7;
+                          const r = 12 * oct + pc(root + (pair ? 7 : 0));
+                          select([r, r + 7], r);
+                          Mask(true);
+                        }}
+                      >
+                        {ns.length === 2 && ns[1] - ns[0] === 7
+                          ? "Next fifth"
+                          : "Isolate fifth"}
+                      </button>
+                      <button
+                        aria-label="Reset shades"
+                        title="Reset shades"
+                        onClick={() => {
+                          Levels(Array(12).fill(3));
+                          Mask(false);
+                        }}
+                      >
+                        <RotateCcw />
+                      </button>
+                    </>
+                  ) : mode === 1 && lens === 1 ? (
                     <>
                       <button
                         className="layout"
@@ -1277,6 +1337,14 @@ function App() {
                   </a>
                   . These wheels are artistic models. They do not equate sound
                   with light or predict how eyes respond.
+                </p>
+                <h3>Shades and masks</h3>
+                <p>
+                  Inner rings lighten a pitch toward white. Outer rings darken
+                  it toward black. Tap a shade to add or recolor a pitch. Tap a
+                  marked shade again to remove the pitch. Isolate a fifth and
+                  advance its root by seven semitones at a time. Export keeps
+                  your chosen colors.
                 </p>
                 <h3>One octave, two maps</h3>
                 <p>

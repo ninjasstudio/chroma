@@ -1909,3 +1909,48 @@ body,
     max-height: 22px;
   }
 }
+.shade-wheel .diagram {
+  cursor: default;
+}
+.swatch {
+  cursor: pointer;
+  outline: none;
+}
+.band {
+  transition: opacity 0.45s;
+}
+.swatch:is(:hover, :focus-visible) .band {
+  opacity: 1;
+  stroke-width: 31;
+  filter: brightness(1.15);
+}
+.swatch:focus-visible .band {
+  stroke-dasharray: 6 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .band {
+    animation: swatch-in 0.55s backwards ease-out;
+  }
+  @keyframes swatch-in {
+    from {
+      opacity: 0;
+      stroke-width: 1;
+    }
+  }
+}
+.desktop .lenses button {
+  flex: 1 0 auto;
+}
+@media (max-width: 1100px) {
+  .desktop .lenses button {
+    font-size: 9px;
+  }
+}
+@media (max-width: 355px) {
+  .compact .lenses button {
+    font-size: 10px;
+  }
+}
+.desktop .shade-wheel + .controls button:nth-child(2) {
+  margin-left: auto;
+}

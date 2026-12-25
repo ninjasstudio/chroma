@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { shades, keyName } from "./model";
 import { arr, pc, names, fifthStep, hz, play, set, useStore } from "./model";
 import { RotateCw, Volume2 } from "lucide-react";
 export const ratioColors =
@@ -316,6 +317,117 @@ export function FifthStudy() {
         factors. The color bands keep their frequency ratios, so their widths
         vary. The two paths use separate rings for clarity.
       </p>
+    </div>
+  );
+}
+
+export function ShadeWheel({
+  levels,
+  choose,
+  mask,
+  composite,
+}: {
+  levels: number[];
+  choose: (i: number, j: number) => void;
+  mask: boolean;
+  composite: string;
+}) {
+  const { ns, tonic, scale } = useStore();
+  const active = ns.map(pc);
+  const pos = (n: number, r: number) => point((n * 4) / 3, r);
+  return (
+    <div className="wheel shade-wheel">
+      <svg
+        viewBox="-360 -360 720 720"
+        className="diagram"
+        aria-label="Pitch and lightness"
+      >
+        <defs>
+          <radialGradient id="wash">
+            <stop stopColor={composite} stopOpacity=".38" />
+            <stop offset="1" stopColor={composite} stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <circle r="355" fill="url(#wash)" />
+        <circle
+          r="298"
+          stroke="#ffffff45"
+          fill="none"
+          strokeDasharray="1 6.8"
+        />
+        {shades.map((row, i) => {
+          const on = active.includes(i);
+          const [x, y] = pos(i, 323);
+          const name = keyName(i, tonic, scale);
+          return (
+            <g key={i}>
+              {row.map((color, j) => {
+                const radius = 101 + j * 29;
+                const picked = on && levels[i] === j;
+                const a = pos(i - 0.486, radius),
+                  b = pos(i + 0.486, radius);
+                const [cx, cy] = pos(i, radius);
+                return (
+                  <g
+                    key={j}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={picked}
+                    aria-label={name + " shade " + (j + 1)}
+                    className="swatch"
+                    onClick={() => choose(i, j)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        choose(i, j);
+                      }
+                    }}
+                  >
+                    <title>
+                      {name} · {color}
+                    </title>
+                    <path
+                      className="band"
+                      d={"M" + a + " A" + radius + " " + radius + " 0 0 1 " + b}
+                      stroke={color}
+                      strokeWidth="28"
+                      fill="none"
+                      opacity={on ? 1 : mask ? 0.065 : 0.82}
+                      style={{ animationDelay: (6 - j) * 85 + i * 37 + "ms" }}
+                    />
+                    {picked && (
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r="8"
+                        fill="#10101a"
+                        stroke="#fff"
+                        strokeWidth="3"
+                        pointerEvents="none"
+                      />
+                    )}
+                  </g>
+                );
+              })}
+              <text
+                x={x}
+                y={y}
+                textAnchor="middle"
+                dy=".35em"
+                fill={on ? row[2] : "#aaaab6"}
+                fontSize="22"
+              >
+                {name}
+              </text>
+            </g>
+          );
+        })}
+        <circle r="78" stroke={composite} fill="#0d0e15" />
+        <circle cy="-18" r="21" fill={composite} />
+        <text textAnchor="middle" fill="white" y="31" fontSize="17">
+          {composite}
+        </text>
+      </svg>
     </div>
   );
 }

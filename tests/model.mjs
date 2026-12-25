@@ -14,6 +14,7 @@ import {
   sampleCycles,
   pitchFrequency,
   fifthStep,
+  shades,
 } from "../src/model.ts";
 test("Tuning and harmonic relationships", () => {
   assert.equal(hz(48).toFixed(2), "261.63");
@@ -115,4 +116,14 @@ test("Fifths fold into the octave and retain the Pythagorean comma", () => {
   assert.equal(fifthStep(12).cents.toFixed(2), "23.46");
   for (let i = 0; i <= 12; i++)
     assert.ok(Math.abs(2 ** fifthStep(i).pure - fifthStep(i).ratio) < 1e-12);
+});
+
+test("Shade masks preserve the center colors and darken outward", () => {
+  shades.forEach((row, i) => {
+    assert.equal(row[3], colors[i]);
+    const lightness = row.map((hex) =>
+      [1, 3, 5].reduce((s, k) => s + parseInt(hex.slice(k, k + 2), 16), 0),
+    );
+    assert.ok(lightness.slice(1).every((v, i) => v < lightness[i]));
+  });
 });

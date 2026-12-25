@@ -8,6 +8,7 @@ Use Node 24 and run `npm ci` followed by `npm run dev`. Build with `npm run buil
 
 - Harmony opens with a silent tour of extended chords in C major. The inner ring shows the scale. Choose a miniature shape to inspect it, or pause and resume the tour. Reduced motion starts paused.
 - Change the key independently of the chord root. With the key filter on, chord edits keep the current root when all notes fit, otherwise they move to the first matching scale degree. From C major, selecting Minor gives D minor and Dominant 7 gives G7. Direct piano and wheel edits remain unrestricted.
+- **Spectrum → Shades** opens a seven-ring OKLCH wheel. Select a color to add or recolor a pitch, or select a marked swatch again to remove it. Mask the chord to isolate its sectors. Isolate fifth replaces the selection with a perfect fifth, and Next fifth advances that pair seven semitones. Export saves the adjusted palette.
 - In Spectrum, select a key swatch to explore its chord. Rotate the floral study to exchange background and accent colors. Open **Fifths star → Compare fifths** and drag to 12 to see the gap between pure and tempered tuning.
 
 - Select notes on the wheel or piano. The computer keys A W S E D F T G Y H U J K cover one octave. Sustain latches note selections. Drag a selected node to replace a pitch. Drag the background to rotate.
