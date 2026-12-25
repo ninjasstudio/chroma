@@ -65,7 +65,8 @@ jobs:
             echo "A newer main commit is available."
             exit 0
           fi
-          rsync -a --delete --exclude='.git' dist/ site/
+          rsync -a --checksum --delete --exclude='.git' dist/ site/
+          diff -qr --exclude=.git --exclude=.nojekyll dist/ site/
           cd site
           touch .nojekyll
           git config user.name "github-actions[bot]"
