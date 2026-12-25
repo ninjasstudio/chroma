@@ -1,3 +1,4 @@
+import { useOpening } from "./Opening";
 import {
   ShadeWheel,
   FifthStudy,
@@ -60,6 +61,7 @@ import {
   scales,
   intervals,
   degrees,
+  fifthShift,
   initial,
   play,
   stop,
@@ -229,7 +231,9 @@ function Keyboard({ octave }: { octave: (v: number) => void }) {
         <div className="category">Octave</div>
         <Step name="octave" v={oct} min={2} max={6} change={octave} />
       </div>
-      <div className="keys">
+      <div
+        className={ns.some((n) => n < oct * 12 - 5) ? "keys low-bass" : "keys"}
+      >
         {whites.map((n, i) => (
           <div className="key" key={n}>
             {key(n)}
@@ -266,9 +270,8 @@ const compactQuery = matchMedia("(max-width: 900px), (max-height: 620px)");
 function App() {
   const [waveTarget, waveRef] = useState<HTMLDivElement | null>(null);
   const [compact, resize] = useState(compactQuery.matches);
-  const [tour, tourChange] = useState(
-    !matchMedia("(prefers-reduced-motion: reduce)").matches,
-  );
+  const [tour, tourChange] = useState(false);
+  const opening = useOpening();
   useEffect(() => {
     const update = () => {
       resize(compactQuery.matches);
@@ -294,7 +297,7 @@ function App() {
       fit,
     } = s;
   const [levels, Levels] = useState<number[]>(() => Array(12).fill(3));
-  const [masked, Mask] = useState(false);
+  const [masked, Mask] = useState(true);
   const [lens, Lens] = useState(3),
     [ratio, focusRatio] = useState(12);
   const shadeMode = mode === 1 && lens === 3;
@@ -400,8 +403,13 @@ function App() {
       play(freqs, mode === 4);
     }
   }
+  const mounted = useRef(false);
   useEffect(() => {
-    if (!sound) return;
+    if (!mounted.current) {
+      mounted.current = true;
+      return;
+    }
+    if (!sound || opening.active) return;
     play(freqs, mode === 4);
     return () => stop();
   }, [ns, tuning, mode === 4, layout === 3]);
@@ -894,7 +902,18 @@ function App() {
           {(!compact || ns.length <= 6) && chips}
           {mode === 1 && (
             <>
-              {keyButton}
+              {shadeMode ? (
+                <div className="pedal-line">
+                  {keyButton}
+                  {opening.button(() => {
+                    Run(false);
+                    Mask(true);
+                    Levels(Array(12).fill(3));
+                  })}
+                </div>
+              ) : (
+                keyButton
+              )}
               {paletteKeys}
             </>
           )}
@@ -1070,12 +1089,16 @@ function App() {
             "15,transparent 62%)",
         }}
       />
+      <audio ref={opening.audio} hidden />
       <header>
         <button
           className="logo"
           onClick={() => {
-            set(initial);
-            tourChange(!matchMedia("(prefers-reduced-motion: reduce)").matches);
+            set({ ...initial, sound, volume });
+            Mask(true);
+            Lens(3);
+            Levels(Array(12).fill(3));
+            tourChange(false);
             Run(false);
           }}
         >
@@ -1183,16 +1206,31 @@ function App() {
                       </button>
                       <button
                         className="layout"
+                        disabled={!ns.length}
+                        title="Move the chord and key by a perfect fifth"
                         onClick={() => {
-                          const pair = ns.length === 2 && ns[1] - ns[0] === 7;
-                          const r = 12 * oct + pc(root + (pair ? 7 : 0));
+                          Run(false);
+                          set({
+                            ...fifthShift(ns, root),
+                            tonic: pc(tonic + 7),
+                          });
+                          Levels(levels.map((_, i) => levels[pc(i - 7)]));
+                          Mask(true);
+                        }}
+                      >
+                        Next fifth
+                      </button>
+                      <button
+                        aria-label="Isolate fifth"
+                        title="Isolate fifth"
+                        onClick={() => {
+                          Run(false);
+                          const r = 12 * oct + pc(root);
                           select([r, r + 7], r);
                           Mask(true);
                         }}
                       >
-                        {ns.length === 2 && ns[1] - ns[0] === 7
-                          ? "Next fifth"
-                          : "Isolate fifth"}
+                        <Orbit />
                       </button>
                       <button
                         aria-label="Reset shades"
@@ -1342,9 +1380,9 @@ function App() {
                 <p>
                   Inner rings lighten a pitch toward white. Outer rings darken
                   it toward black. Tap a shade to add or recolor a pitch. Tap a
-                  marked shade again to remove the pitch. Isolate a fifth and
-                  advance its root by seven semitones at a time. Export keeps
-                  your chosen colors.
+                  marked shade again to remove the pitch. Next fifth moves the
+                  chord and key by seven semitones. Export keeps your chosen
+                  colors.
                 </p>
                 <h3>One octave, two maps</h3>
                 <p>
@@ -1472,10 +1510,12 @@ function App() {
                     Music & color · Lighting Mentor <Info />
                   </button>
                   <br />
-                  The silent chord studies cycle through voicings in the
-                  selected key. Select a shape to hold it, or use the play icon
-                  beside the shapes to restart the silent tour. Any manual edit
-                  stops the tour.
+                  The opening recording holds C3 under changing chords. Tap the
+                  wheel to take over, or use C pedal to replay. Next fifth moves
+                  the whole chord and key. In Harmony, the silent chord studies
+                  cycle through voicings in the selected key. Select a shape to
+                  hold it, or use the play icon beside the shapes to restart the
+                  silent tour. Any manual edit stops the tour.
                 </p>
                 <p>
                   Select notes with the wheel, piano or A W S E D F T G Y H U J

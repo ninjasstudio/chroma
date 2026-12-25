@@ -232,17 +232,28 @@ export function studyChords(tonic: number, scale: string, oct: number) {
     });
 }
 
+// Visual transcription of public/pedal.mp3, one frame per recorded change.
+// Each frame includes the recorded C3 pedal and its actual octave doublings.
+export const openingFrames = [
+  { root: 36, scale: "Minor", ns: [36, 51, 55, 60] },
+  { root: 50, scale: "Lydian", ns: [36, 50, 54, 57] },
+  { root: 53, scale: "Dorian", ns: [36, 48, 53, 57] },
+  { root: 36, scale: "Major", ns: [36, 48, 52, 55] },
+];
+export function fifthShift(notes: number[], root: number) {
+  const bass = notes[0] ?? root;
+  const delta = pc(bass + 7) - pc(bass);
+  return { ns: notes.map((n) => n + delta), root: root + delta };
+}
 export const initial = {
   tonic: 0,
-  scale: "Major",
   fit: true,
-  ns: [48, 52, 55, 59, 62],
-  root: 48,
+  ...openingFrames[0],
   oct: 4,
   layout: 0,
   rotation: 0,
-  mode: 0,
-  sound: false,
+  mode: 1,
+  sound: true,
   volume: 0.5,
   sustain: true,
   tuning: false,

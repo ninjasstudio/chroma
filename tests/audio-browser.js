@@ -69,6 +69,34 @@ try {
           p.readyState === HTMLMediaElement.HAVE_NOTHING,
       ),
     );
+  await page.waitForSelector(".shade-wheel");
+  assert.equal(await toggle.getAttribute("aria-checked"), "true");
+  const intro = page.locator("audio");
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector(".pedal-toggle")
+        ?.textContent.includes("Hear loop") ||
+      document.querySelector("audio")?.currentTime > 0.1,
+  );
+  if (await page.getByText("Hear loop", { exact: true }).isVisible())
+    await page.getByText("Hear loop", { exact: true }).tap();
+  await page.waitForFunction(
+    () => document.querySelector("audio").currentTime > 0.12,
+  );
+  await intro.evaluate((a) => (a.currentTime = 4.25));
+  await page.getByText("D Dominant 7", { exact: true }).first().waitFor();
+  assert.equal(await page.evaluate(() => window.completedRenders), 0);
+  await toggle.click();
+  assert.equal(
+    await intro.evaluate((a) => a.paused && !a.hasAttribute("src")),
+    true,
+  );
+  await page.getByText("Next fifth", { exact: true }).click();
+  await page.getByText("A Dominant 7", { exact: true }).first().waitFor();
+  console.log(
+    "Opening recording, synchronized pedal, mute and fifth movement passed",
+  );
   await toggle.click();
   await running();
   const levels = await page.evaluate(async () => {

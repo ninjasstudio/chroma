@@ -84,6 +84,8 @@ import {
   pc,
   studyChords,
   initial,
+  openingFrames,
+  fifthShift,
 } from "../src/model.ts";
 test("Chord qualities choose roots inside the current key", () => {
   assert.deepEqual(fittingRoots("Minor", 0, "Major"), [2, 4, 9]);
@@ -96,7 +98,7 @@ test("Chord qualities choose roots inside the current key", () => {
   assert.equal(keyName(10, 5, "Major"), "B♭");
 });
 test("All visual studies stay within their key and are recognized", () => {
-  assert.deepEqual(studyChords(0, "Major", 4)[0].ns, initial.ns);
+  assert.equal(studyChords(0, "Major", 4)[0].type, "Major 9");
   for (const scale of scales)
     for (let tonic = 0; tonic < 12; tonic++) {
       const allowed = keyPitches(tonic, scale);
@@ -126,4 +128,26 @@ test("Shade masks preserve the center colors and darken outward", () => {
     );
     assert.ok(lightness.slice(1).every((v, i) => v < lightness[i]));
   });
+});
+
+test("The recording holds C3 and twelve fifths restore every voicing", () => {
+  assert.equal(initial.mode, 1);
+  assert.equal(initial.sound, true);
+  for (const frame of openingFrames) {
+    assert.equal(frame.ns[0], 36);
+    assert.ok(
+      frame.ns.every((n) => keyPitches(0, frame.scale).includes(pc(n))),
+    );
+    let { ns, root } = frame;
+    for (let i = 0; i < 12; i++) {
+      const next = fifthShift(ns, root);
+      assert.equal(pc(next.root - root), 7);
+      assert.deepEqual(
+        next.ns.map((n) => n - next.root),
+        ns.map((n) => n - root),
+      );
+      ({ ns, root } = next);
+    }
+    assert.deepEqual(ns, frame.ns);
+  }
 });

@@ -6,14 +6,15 @@ Use Node 24 and run `npm ci` followed by `npm run dev`. Build with `npm run buil
 
 ## Explore
 
-- Harmony opens with a silent tour of extended chords in C major. The inner ring shows the scale. Choose a miniature shape to inspect it, or pause and resume the tour. Reduced motion starts paused.
+- CHROMA opens in Spectrum with the Shades mask following an original Sound recording over a C3 pedal. The displayed modes are compatible color palettes for each recorded chord. Sound is enabled by default. If the browser blocks autoplay, the visual loop continues and **Hear loop** starts the recording. Interacting elsewhere stops the loop and keeps the current voicing. **C pedal** restarts it. Reduced motion starts paused.
+- Harmony offers a silent tour of extended chords in the selected key. The inner ring shows the scale. Choose a miniature shape to inspect it, or pause and resume the tour. Reduced motion starts paused.
 - Change the key independently of the chord root. With the key filter on, chord edits keep the current root when all notes fit, otherwise they move to the first matching scale degree. From C major, selecting Minor gives D minor and Dominant 7 gives G7. Direct piano and wheel edits remain unrestricted.
-- **Spectrum → Shades** opens a seven-ring OKLCH wheel. Select a color to add or recolor a pitch, or select a marked swatch again to remove it. Mask the chord to isolate its sectors. Isolate fifth replaces the selection with a perfect fifth, and Next fifth advances that pair seven semitones. Export saves the adjusted palette.
+- **Spectrum → Shades** opens a seven-ring OKLCH wheel. Select a color to add or recolor a pitch, or select a marked swatch again to remove it. Mask the chord to isolate its sectors. Isolate fifth replaces the selection with a perfect fifth, and Next fifth moves the whole selection and key by seven semitones while carrying each shade along. Export saves the adjusted palette.
 - In Spectrum, select a key swatch to explore its chord. Rotate the floral study to exchange background and accent colors. Open **Fifths star → Compare fifths** and drag to 12 to see the gap between pure and tempered tuning.
 
 - Select notes on the wheel or piano. The computer keys A W S E D F T G Y H U J K cover one octave. Sustain latches note selections. Drag a selected node to replace a pitch. Drag the background to rotate.
 - Open the chord name to transpose, invert, choose extensions, and add snapshots to a progression. The geometry selector switches diagrams.
-- Sound starts off. Play chord enables playback. Use the waveform icon for volume and optional Web MIDI input on a secure origin. Ambient loops the current voicing.
+- Use Sound to mute or Play chord to audition a selection. Use the waveform icon for volume and optional Web MIDI input on a secure origin. Ambient loops the current voicing.
 - Spectrum exports a JSON palette. RGB uses normalized linear-light addition. Pigment mode approximates subtractive mixing with geometric mean reflectance. OKLCH uses mean lightness and chroma and a chroma-weighted circular hue.
 - Physics visualizes ideal waves at reduced animation speed. Play pair auditions the two pitches using the same sampled instrument as Harmony. The spectrum is an illustration of fundamental frequencies with illustrative amplitudes.
 - The instrument uses an original sustained middle C from Sound. The sample is a phase-aligned mono excerpt with a 250 ms crossfade at the loop boundary. CHROMA prepares each voicing offline and plays it as a single WAV in the browser’s native media player. Mute unloads the media resource and cancels any pending playback. Pitch classes share colors across octaves by artistic convention.
