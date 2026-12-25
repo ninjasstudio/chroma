@@ -1,6 +1,6 @@
 import React, { useMemo, useEffect, useState } from "react";
 import { Pause, Play } from "lucide-react";
-import { colors, names, studyChords, pc, set, useStore } from "./model";
+import { colors, keyName, studyChords, pc, set, useStore } from "./model";
 
 // Independent examples of pitch-class geometry. Never run the demo with audio enabled.
 const delay = 6500;
@@ -24,7 +24,7 @@ export function Showcase({
   );
   function loadExample(i: number) {
     const { ns, root } = examples[i];
-    set({ ns, root, layout: 0, rotation: 0 });
+    set({ ns, root, layout: 0, rotation: 0, locked: false });
   }
 
   const [visible, see] = useState(!document.hidden);
@@ -74,7 +74,7 @@ export function Showcase({
             openKey();
           }}
         >
-          Key · {names[tonic]} {scale} ⌄
+          Key · {keyName(tonic, tonic, scale)} {scale} ⌄
         </button>
         <span>
           {index < 0

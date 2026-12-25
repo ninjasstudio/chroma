@@ -16,6 +16,7 @@ import {
   set,
   select,
   toggle,
+  rotateShape,
   label,
 } from "./model";
 
@@ -192,6 +193,15 @@ export function Wheel({ star = false }: { star?: boolean }) {
             const l = last.current,
               now = performance.now(),
               angle = d.rot + ((Math.atan2(y, x) - d.start) * 6) / pi;
+            if (useStore.getState().locked && layout < 3) {
+              // A sector means a semitone, fifth or fourth on these three maps.
+              const sectors = Math.round(pc(angle - l.angle + 6) - 6);
+              if (sectors) {
+                rotateShape(sectors * [1, 7, 5][layout]);
+                l.angle += sectors;
+              }
+              return;
+            }
             const diff = pc(angle - l.angle + 6) - 6;
             l.speed = Math.min(
               0.35,
@@ -214,6 +224,7 @@ export function Wheel({ star = false }: { star?: boolean }) {
           if (!d) return;
           if (d.i < 0) {
             const l = last.current;
+            if (useStore.getState().locked && layout < 3) return;
             if (!reduce && performance.now() - l.time < 85) {
               const coast = () => {
                 if (Math.abs(l.speed) < 0.004) return;
@@ -230,6 +241,8 @@ export function Wheel({ star = false }: { star?: boolean }) {
             to = ids.find((i) => Math.hypot(x - pts[i][0], y - pts[i][1]) < 42),
             from = nodes[d.i];
           if (Math.hypot(d.x - x, d.y - y) < 9) toggle(from);
+          else if (to !== undefined && useStore.getState().locked)
+            rotateShape(nodes[to] - from);
           else if (to !== undefined && ns.includes(from))
             select(
               ns.map((n) => (n === from ? nodes[to] : n)),
@@ -470,6 +483,15 @@ export function Wheel({ star = false }: { star?: boolean }) {
               onMouseLeave={() => H(null)}
               className="node"
             >
+              {layout < 4 && (
+                <line
+                  x2={tx - x}
+                  y2={ty - y}
+                  stroke="transparent"
+                  strokeWidth="48"
+                  strokeLinecap="round"
+                />
+              )}
               <circle r="26" fill="transparent" />
               {(on || over) && (
                 <>

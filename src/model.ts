@@ -85,15 +85,35 @@ export function pattern(type: string) {
   }
   return offsets;
 }
+// Pick the enharmonic tonic with the fewest accidentals across this scale.
+// For example, E-flat Lydian avoids the double sharps in D-sharp Lydian.
+const keySpellings = new Map<string, string[]>();
 export function keyName(n: number, tonic: number, scale: string) {
-  const degree = pattern(scale + " scale").findIndex(
-    (i) => pc(tonic + i) === pc(n),
-  );
-  if (degree < 0 || scale === "Chromatic") return names[pc(n)];
-  const interval = notation(scale + " scale")[degree];
-  return Note.transpose(names[tonic].replace("♯", "#"), interval)
-    .replaceAll("#", "♯")
-    .replaceAll("b", "♭");
+  if (scale === "Chromatic") return names[pc(n)];
+  const key = pc(tonic) + " " + scale;
+  let labels = keySpellings.get(key);
+  if (!labels) {
+    const sharp = names[pc(tonic)];
+    const spell = (base: string) =>
+      notation(scale + " scale").map((interval) =>
+        Note.transpose(base.replace("♯", "#").replace("♭", "b"), interval)
+          .replaceAll("#", "♯")
+          .replaceAll("b", "♭"),
+      );
+    let chosen = spell(sharp);
+    if (sharp.includes("♯")) {
+      const alt = spell(flats[pc(tonic)]);
+      const cost = (list: string[]) =>
+        list.reduce((sum, name) => sum + name.length - 1, 0);
+      if (cost(alt) < cost(chosen)) chosen = alt;
+    }
+    labels = [...names];
+    pattern(scale + " scale").forEach(
+      (offset, i) => (labels![pc(tonic + offset)] = chosen[i]),
+    );
+    keySpellings.set(key, labels);
+  }
+  return labels[pc(n)];
 }
 export function spelling(
   n: number,
@@ -240,12 +260,14 @@ export const openingFrames = [
   { root: 53, scale: "Dorian", ns: [36, 48, 53, 57] },
   { root: 36, scale: "Major", ns: [36, 48, 52, 55] },
 ];
-export function fifthShift(notes: number[], root: number) {
+export function fifthShift(notes: number[], root: number, steps = 7) {
   const bass = notes[0] ?? root;
-  const delta = pc(bass + 7) - pc(bass);
+  const delta = pc(bass + steps) - pc(bass);
   return { ns: notes.map((n) => n + delta), root: root + delta };
 }
 export const initial = {
+  locked: false,
+  levels: Array<number>(12).fill(3),
   tonic: 0,
   fit: true,
   ...openingFrames[0],
@@ -265,6 +287,17 @@ export const initial = {
 export type State = typeof initial;
 export const useStore = create<State>(() => initial);
 export const set = useStore.setState;
+// Fold the bass into its original octave as a unit with every other voice.
+// Keeping the same delta for all voices preserves inversions and doublings.
+export function rotateShape(steps: number) {
+  const { ns, root, tonic, levels } = useStore.getState();
+  if (!ns.length) return;
+  set({
+    ...fifthShift(ns, root, steps),
+    tonic: pc(tonic + steps),
+    levels: levels.map((_, i) => levels[pc(i - steps)]),
+  });
+}
 export function select(ns: number[], root = ns[0]) {
   const sorted = [...new Set(ns)].sort((a, b) => a - b);
   if (sorted.length >= 3 && useStore.getState().layout !== 3) {
@@ -276,10 +309,15 @@ export function select(ns: number[], root = ns[0]) {
       if (candidate !== undefined) root = candidate;
     }
   }
-  set({ ns: sorted, root: root ?? useStore.getState().oct * 12 });
+  set({
+    locked: false,
+    ns: sorted,
+    root: root ?? useStore.getState().oct * 12,
+  });
 }
 export function toggle(n: number) {
-  const { ns, root, sustain } = useStore.getState();
+  const { ns, root, sustain, locked } = useStore.getState();
+  if (locked) return rotateShape(n - root);
   const next = !sustain
     ? [n]
     : ns.includes(n)

@@ -2000,3 +2000,103 @@ body,
 .compact .low-bass .key button {
   font-size: 8px;
 }
+.shape-tools,
+.shape-tools button,
+.root-dial {
+  display: flex;
+  align-items: center;
+}
+.shape-tools {
+  grid-column: 1/-1;
+  justify-content: space-between;
+  border-block: 1px solid var(--line);
+  margin: 1.1dvh 0;
+  gap: 2px;
+  color: #c6c6d2;
+}
+.shape-tools button {
+  min-height: 32px;
+  gap: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+  padding: 0 3px;
+}
+.shape-tools button svg.lucide {
+  width: 14px;
+  height: 14px;
+}
+.shape-tools .fifth-play svg {
+  fill: currentColor;
+  width: 11px;
+}
+.shape-tools button[aria-pressed="true"] {
+  color: #fff;
+}
+.shape-tools button[aria-pressed="true"] svg {
+  color: #ffc28e;
+}
+.shape-tools button:disabled {
+  opacity: 0.35;
+}
+.root-dial span {
+  font: 12px var(--mono);
+  min-width: 20px;
+  text-align: center;
+}
+.root-dial button {
+  width: 24px;
+}
+.compact .shape-tools {
+  margin: 0;
+}
+.desktop .shape-tools {
+  margin: 1dvh 0;
+}
+@media (max-width: 1150px) and (min-width: 901px), (max-height: 620px) {
+  .shape-tools button {
+    font-size: 11px;
+    gap: 3px;
+    min-height: 25px;
+    padding: 0;
+  }
+  .root-dial button {
+    width: 16px;
+  }
+}
+@media (max-height: 740px) and (min-width: 901px) {
+  .desktop.m0 main .left > p {
+    display: none;
+  }
+  .desktop .shape-tools {
+    margin: 5px 0;
+  }
+}
+@media (max-height: 620px) and (min-width: 560px) {
+  .compact.m1 main .left h2 {
+    display: none;
+  }
+}
+.compact .high-treble .key:nth-child(n + 19) {
+  display: block;
+}
+.compact .high-treble .key:nth-child(18) .black {
+  display: flex;
+}
+.compact .high-treble .key button {
+  font-size: 8px;
+}
+@media (max-height: 735px) and (max-width: 559px) {
+  .compact.m1 main .left h2,
+  .compact.m1 main .eyebrow {
+    display: none;
+  }
+  .compact.m1 main .left {
+    gap: 4px;
+    padding-top: 6px;
+  }
+}
+@media (max-height: 620px) and (max-width: 559px) {
+  .compact.m1 main .palette-keys {
+    display: none;
+  }
+}

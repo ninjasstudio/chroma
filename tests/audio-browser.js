@@ -118,6 +118,23 @@ try {
   await toggle.click();
   await toggle.click();
   await running();
+  const button = (name) =>
+    page.getByRole("button", { name, exact: true }).first();
+  await button("Autoplay fifths").tap();
+  await running();
+  await page.getByText("E Dominant 7", { exact: true }).first().waitFor();
+  await running();
+  await button("Lock shape").tap();
+  await quiet();
+  await button("Raise root").tap();
+  await page.getByText("F Dominant 7", { exact: true }).first().waitFor();
+  await button("Piano A4").tap();
+  await page.getByText("A Dominant 7", { exact: true }).first().waitFor();
+  await button("Locked").tap();
+  await running();
+  console.log(
+    "Fifths autoplay, tap interruption and locked root rotation passed",
+  );
   // Hold a render in flight and change selections faster than it can finish.
   await page.evaluate(() => {
     window.blocked = true;

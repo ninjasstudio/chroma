@@ -96,6 +96,8 @@ test("Chord qualities choose roots inside the current key", () => {
   assert.equal(chordRoot("Augmented", 0, "Major", 48), null);
   assert.equal(keyName(3, 0, "Minor"), "E♭");
   assert.equal(keyName(10, 5, "Major"), "B♭");
+  assert.equal(keyName(3, 3, "Lydian"), "E♭");
+  assert.equal(keyName(5, 3, "Lydian"), "F");
 });
 test("All visual studies stay within their key and are recognized", () => {
   assert.equal(studyChords(0, "Major", 4)[0].type, "Major 9");
@@ -149,5 +151,37 @@ test("The recording holds C3 and twelve fifths restore every voicing", () => {
       ({ ns, root } = next);
     }
     assert.deepEqual(ns, frame.ns);
+  }
+});
+
+import { rotateShape, useStore, set, toggle } from "../src/model.ts";
+test("Locked rotation preserves bass intervals, custom shades and the key offset", () => {
+  const levels = Array.from({ length: 12 }, (_, i) => i % 7);
+  const ns = [40, 43, 47, 48];
+  set({ ...initial, locked: true, tonic: 5, root: 48, ns, levels });
+  try {
+    const keys = new Set();
+    for (let i = 0; i < 12; i++) {
+      const s = useStore.getState();
+      keys.add(s.tonic);
+      assert.equal(pc(s.tonic - s.root), 5);
+      assert.deepEqual(
+        s.ns.map((n) => n - s.root),
+        [-8, -5, -1, 0],
+      );
+      assert.deepEqual(
+        s.ns.map((n) => s.levels[pc(n)]),
+        ns.map((n) => levels[pc(n)]),
+      );
+      rotateShape(7);
+    }
+    assert.equal(keys.size, 12);
+    assert.deepEqual(useStore.getState().levels, levels);
+    assert.deepEqual(useStore.getState().ns, ns);
+    toggle(50);
+    assert.equal(pc(useStore.getState().root), 2);
+    assert.equal(useStore.getState().ns.length, 4);
+  } finally {
+    set(initial);
   }
 });

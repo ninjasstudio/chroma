@@ -1,3 +1,4 @@
+import { ShapeControls } from "./ShapeControls";
 import { useOpening } from "./Opening";
 import {
   ShadeWheel,
@@ -61,7 +62,7 @@ import {
   scales,
   intervals,
   degrees,
-  fifthShift,
+  rotateShape,
   initial,
   play,
   stop,
@@ -205,22 +206,27 @@ function SpectrumPlot({ freqs }: { freqs: number[] }) {
   );
 }
 function Keyboard({ octave }: { octave: (v: number) => void }) {
-  const { ns, oct, sustain } = useStore();
+  const { ns, oct, sustain, tonic, scale } = useStore();
   const whites = arr(22).map(
     (i) => 12 * (oct - 1 + Math.floor(i / 7)) + [0, 2, 4, 5, 7, 9, 11][i % 7],
   );
   function key(n: number, black = false) {
     const on = ns.includes(n);
+    const pitch = keyName(n, tonic, scale);
+    const pianoLabel =
+      pitch +
+      (Math.floor(n / 12) +
+        (pitch.startsWith("B♯") ? -1 : pitch.startsWith("C♭") ? 1 : 0));
     return (
       <button
-        aria-label={"Piano " + label(n)}
+        aria-label={"Piano " + pianoLabel}
         aria-pressed={on}
         key={n}
         className={(black ? "black" : "white") + (on ? " selected" : "")}
         style={{ "--color": colors[pc(n)] } as React.CSSProperties}
         onClick={() => toggle(n)}
       >
-        {(on || !pc(n)) && <span>{label(n)}</span>}
+        {(on || !pc(n)) && <span>{pianoLabel}</span>}
         {on && <b />}
       </button>
     );
@@ -232,7 +238,11 @@ function Keyboard({ octave }: { octave: (v: number) => void }) {
         <Step name="octave" v={oct} min={2} max={6} change={octave} />
       </div>
       <div
-        className={ns.some((n) => n < oct * 12 - 5) ? "keys low-bass" : "keys"}
+        className={
+          "keys" +
+          (ns.some((n) => n < oct * 12 - 5) ? " low-bass" : "") +
+          (ns.some((n) => n >= oct * 12 + 18) ? " high-treble" : "")
+        }
       >
         {whites.map((n, i) => (
           <div className="key" key={n}>
@@ -296,7 +306,8 @@ function App() {
       scale,
       fit,
     } = s;
-  const [levels, Levels] = useState<number[]>(() => Array(12).fill(3));
+  const { levels, locked } = s;
+  const Levels = (levels: number[]) => set({ levels });
   const [masked, Mask] = useState(true);
   const [lens, Lens] = useState(3),
     [ratio, focusRatio] = useState(12);
@@ -351,6 +362,7 @@ function App() {
     close();
   }
   function changeKey(nextTonic: number, nextScale: string) {
+    set({ locked: false });
     Run(false);
     const pitch = chordRoot(
       type,
@@ -380,6 +392,7 @@ function App() {
       set({ tonic: nextTonic, scale: nextScale, ns: next.ns, root: next.root });
   }
   function move(v: number) {
+    if (locked) return rotateShape(v);
     if (root + v >= 12 && root + v <= 83) {
       select(
         ns.map((n) => n + v),
@@ -391,7 +404,7 @@ function App() {
   function changeMode(i: number) {
     tourChange(false);
     close();
-    set({ mode: i });
+    set({ mode: i, locked: locked && i < 2 });
     Run(false);
   }
   function toggleSound() {
@@ -459,6 +472,14 @@ function App() {
         ["SELECT", "INPUT"].includes((e.target as HTMLElement).tagName)
       )
         return;
+      if (
+        useStore.getState().locked &&
+        ["ArrowLeft", "ArrowRight"].includes(e.key)
+      ) {
+        e.preventDefault();
+        rotateShape(e.key === "ArrowLeft" ? -1 : 1);
+        return;
+      }
       const i = "awsedftgyhujk".indexOf(e.key.toLowerCase());
       if (i >= 0) toggle(oct * 12 + i);
     };
@@ -490,7 +511,9 @@ function App() {
             const [a, n, v] = e.data!;
             if ((a & 240) === 144 && v && n >= 12) {
               tourChange(false);
-              set({ oct: Math.floor(n / 12) - 1 });
+              window.dispatchEvent(new Event("chroma-midi"));
+              if (!useStore.getState().locked)
+                set({ oct: Math.floor(n / 12) - 1 });
               toggle(n - 12);
             }
           }),
@@ -507,7 +530,7 @@ function App() {
           JSON.stringify(
             {
               title,
-              key: names[tonic] + " " + scale,
+              key: keyName(tonic, tonic, scale) + " " + scale,
               mapping: shadeMode
                 ? "OKLCH shades"
                 : ratioMode
@@ -610,7 +633,7 @@ function App() {
   );
   const keyButton = (
     <button className="key-link" onClick={() => show("Key & mode")}>
-      Key · {names[tonic]} {scale}
+      Key · {keyName(tonic, tonic, scale)} {scale}
       <ChevronDown />
     </button>
   );
@@ -628,7 +651,7 @@ function App() {
           >
             {names.map((n, i) => (
               <option value={i} key={n}>
-                {n}
+                {keyName(i, i, scale)}
               </option>
             ))}
           </select>
@@ -712,6 +735,7 @@ function App() {
       aria-label="Select root"
       value={pc(root)}
       onChange={(e) => {
+        if (locked) return rotateShape(Number(e.target.value) - root);
         if (fit && chords[type]) {
           choose(type, Number(e.target.value));
           return;
@@ -730,6 +754,7 @@ function App() {
           value={i}
           disabled={
             !!(
+              !locked &&
               fit &&
               chords[type] &&
               !fittingRoots(type, tonic, scale).includes(i)
@@ -767,8 +792,16 @@ function App() {
       {studyChords(tonic, scale, oct).map((item) => (
         <button
           key={item.root}
-          title={item.title}
-          aria-label={"Select " + item.title}
+          title={
+            locked
+              ? "Move root to " + keyName(item.root, tonic, scale)
+              : item.title
+          }
+          aria-label={
+            locked
+              ? "Rotate root to " + keyName(item.root, tonic, scale)
+              : "Select " + item.title
+          }
           style={{
             background: ratioMode
               ? ratioColors[ratioIndex(item.root, tonic)]
@@ -776,7 +809,8 @@ function App() {
           }}
           onClick={() => {
             Run(false);
-            select(item.ns, item.root);
+            if (locked) rotateShape(item.root - root);
+            else select(item.ns, item.root);
             close();
           }}
         >
@@ -894,7 +928,17 @@ function App() {
       )}
       {(mode !== 3 || compact) && (
         <>
-          <hr />
+          {mode < 2 && layout !== 3 ? (
+            <ShapeControls
+              prepare={() => {
+                Run(false);
+                tourChange(false);
+                if (shadeMode) Mask(true);
+              }}
+            />
+          ) : (
+            <hr />
+          )}
           <div className="chord-line">
             {chordButton}
             {compact && expand}
@@ -1179,6 +1223,7 @@ function App() {
                   composite={composite}
                   mask={masked}
                   choose={(i, j) => {
+                    if (locked) return rotateShape(i - root);
                     Levels(levels.map((v, k) => (k === i ? j : v)));
                     if (!ns.some((n) => pc(n) === i)) toggle(oct * 12 + i);
                     else if (levels[i] === j)
@@ -1210,11 +1255,7 @@ function App() {
                         title="Move the chord and key by a perfect fifth"
                         onClick={() => {
                           Run(false);
-                          set({
-                            ...fifthShift(ns, root),
-                            tonic: pc(tonic + 7),
-                          });
-                          Levels(levels.map((_, i) => levels[pc(i - 7)]));
+                          rotateShape(7);
                           Mask(true);
                         }}
                       >
@@ -1442,7 +1483,7 @@ function App() {
                   key={i}
                   onClick={() => {
                     if (mode === 1) Lens(0);
-                    set({ layout: i, rotation: 0 });
+                    set({ layout: i, rotation: 0, locked: locked && i !== 3 });
                     close();
                   }}
                 >
@@ -1518,6 +1559,13 @@ function App() {
                   silent tour. Any manual edit stops the tour.
                 </p>
                 <p>
+                  In Harmony or Spectrum, press Fifths to audition the current
+                  shape through all twelve keys. Tap anywhere to stop. Lock
+                  shape keeps the intervals and inversion fixed. Tap a new root
+                  on the wheel or keyboard, or use the arrows to move one
+                  semitone. Choosing a new chord unlocks the shape.
+                </p>
+                <p>
                   Select notes with the wheel, piano or A W S E D F T G Y H U J
                   K. Sustain keeps your selections. Drag a node onto another
                   pitch to replace it, or drag empty space to rotate.
@@ -1551,7 +1599,7 @@ function App() {
               <>
                 {keySettings}
                 <div className="row">Chord root{rootSelect}</div>
-                {fit && chords[type] && (
+                {!locked && fit && chords[type] && (
                   <div className="tabs flex-wrap">
                     {fittingRoots(type, tonic, scale).map((n) => (
                       <button
