@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import React, { useState } from "react";
 import { line } from "d3-shape";
 import { arr, intervals, just, ratios, hz, useStore, set, play } from "./model";
@@ -38,7 +39,15 @@ export function Slider({
     </label>
   );
 }
-export function Physics() {
+export function Physics({
+  compact,
+  expand,
+  target,
+}: {
+  compact: boolean;
+  expand: React.ReactNode;
+  target: HTMLElement | null;
+}) {
   const { root, tuning, ns, sound } = useStore();
   const [freq, F] = useState(+hz(root).toFixed(2)),
     [a, A] = useState(80),
@@ -91,6 +100,68 @@ export function Physics() {
         );
       })(data)!;
   }
+  const sliders = (
+    <>
+      {" "}
+      <Slider
+        name="Frequency"
+        v={freq}
+        min={40}
+        max={Math.max(1000, freq)}
+        step={0.01}
+        change={F}
+        unit=" Hz"
+      />
+      <Slider name="Amplitude" v={a} min={0} max={100} change={A} unit="%" />
+      {view !== 4 && (
+        <Slider name="Phase" v={phase} min={0} max={360} change={P} unit="°" />
+      )}
+      {view === 2 || view === 3 ? (
+        <Slider name="Harmonic" v={h} min={1} max={10} change={H} />
+      ) : (
+        <Slider
+          name="Detune B"
+          v={delta}
+          min={-15}
+          max={15}
+          step={0.1}
+          change={D}
+          unit=" Hz"
+        />
+      )}
+    </>
+  );
+  const stats = (
+    <>
+      {" "}
+      <select
+        aria-label="Tuning"
+        value={+tuning}
+        onChange={(e) => set({ tuning: !!+e.target.value })}
+      >
+        <option value="0">Equal temperament</option>
+        <option value="1">Just intonation</option>
+      </select>
+      <h2>
+        {tuning ? ratios[interval] : "2"}
+        {!tuning && <sup>{interval}/12</sup>}
+      </h2>
+      <dl>
+        {[
+          ["A", freq + " Hz"],
+          ["B", b.toFixed(2) + " Hz"],
+          ["B / A", (b / freq).toFixed(5)],
+          ["Beat |B − A|", Math.abs(b - freq).toFixed(2) + " Hz"],
+          ["λ at 343 m/s", (343 / freq).toFixed(3) + " m"],
+        ].map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
+  );
   return (
     <>
       <aside>
@@ -109,39 +180,7 @@ export function Physics() {
             </option>
           ))}
         </select>
-        <Slider
-          name="Frequency"
-          v={freq}
-          min={40}
-          max={Math.max(1000, freq)}
-          step={0.01}
-          change={F}
-          unit=" Hz"
-        />
-        <Slider name="Amplitude" v={a} min={0} max={100} change={A} unit="%" />
-        {view !== 4 && (
-          <Slider
-            name="Phase"
-            v={phase}
-            min={0}
-            max={360}
-            change={P}
-            unit="°"
-          />
-        )}
-        {view === 2 || view === 3 ? (
-          <Slider name="Harmonic" v={h} min={1} max={10} change={H} />
-        ) : (
-          <Slider
-            name="Detune B"
-            v={delta}
-            min={-15}
-            max={15}
-            step={0.1}
-            change={D}
-            unit=" Hz"
-          />
-        )}
+        {compact ? expand : sliders}
       </aside>
       <section className="physics">
         <svg viewBox="-310 -290 620 580" className="w-full">
@@ -235,32 +274,15 @@ export function Physics() {
             </option>
           ))}
         </select>
-        <select
-          aria-label="Tuning"
-          value={+tuning}
-          onChange={(e) => set({ tuning: !!+e.target.value })}
-        >
-          <option value="0">Equal temperament</option>
-          <option value="1">Just intonation</option>
-        </select>
-        <h2>
-          {tuning ? ratios[interval] : "2"}
-          {!tuning && <sup>{interval}/12</sup>}
-        </h2>
-        <dl>
-          {[
-            ["A", freq + " Hz"],
-            ["B", b.toFixed(2) + " Hz"],
-            ["B / A", (b / freq).toFixed(5)],
-            ["Beat |B − A|", Math.abs(b - freq).toFixed(2) + " Hz"],
-            ["λ at 343 m/s", (343 / freq).toFixed(3) + " m"],
-          ].map(([k, v]) => (
-            <div key={k}>
-              <dt>{k}</dt>
-              <dd>{v}</dd>
-            </div>
-          ))}
-        </dl>
+        {compact ? null : stats}
+        {target &&
+          createPortal(
+            <>
+              {sliders}
+              {stats}
+            </>,
+            target,
+          )}
         <button
           className="primary"
           onClick={() => {

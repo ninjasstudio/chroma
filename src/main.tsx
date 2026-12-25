@@ -1,3 +1,12 @@
+import {
+  FifthStudy,
+  RatioWheel,
+  RatioListen,
+  PaletteStudy,
+  ratioColors,
+  ratioIndex,
+} from "./ColorStudy";
+import { Showcase } from "./Showcase";
 import React, { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { motion, MotionConfig } from "motion/react";
@@ -41,6 +50,11 @@ import {
   layouts,
   modes,
   chords,
+  keyName,
+  fittingRoots,
+  chordRoot,
+  keyPitches,
+  studyChords,
   scales,
   intervals,
   degrees,
@@ -127,7 +141,7 @@ function Step({
   );
 }
 function musicalData() {
-  const { ns, root, tuning, layout } = useStore.getState();
+  const { ns, root, tuning, layout, tonic, scale } = useStore.getState();
   const type = identify(ns, root);
   const title = ns.length
     ? type.includes("/") ||
@@ -136,7 +150,7 @@ function musicalData() {
         type.length > 3 &&
         !["Note", "Cluster", "Interval"].includes(type))
       ? type
-      : names[pc(root)] + " " + type
+      : keyName(root, tonic, scale) + " " + type
     : "Select notes";
   return {
     title,
@@ -246,17 +260,62 @@ function Keyboard({ octave }: { octave: (v: number) => void }) {
   );
 }
 
+const compactQuery = matchMedia("(max-width: 900px), (max-height: 620px)");
 function App() {
+  const [waveTarget, waveRef] = useState<HTMLDivElement | null>(null);
+  const [compact, resize] = useState(compactQuery.matches);
+  const [tour, tourChange] = useState(
+    !matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  useEffect(() => {
+    const update = () => {
+      resize(compactQuery.matches);
+      show("");
+    };
+    compactQuery.addEventListener("change", update);
+    return () => compactQuery.removeEventListener("change", update);
+  }, []);
+
   const s = useStore(),
-    { mode, ns, root, oct, tuning, sound, volume, mix, layout } = s;
-  const { title, type, freqs, cs } = musicalData(),
+    {
+      mode,
+      ns,
+      root,
+      oct,
+      tuning,
+      sound,
+      volume,
+      mix,
+      layout,
+      tonic,
+      scale,
+      fit,
+    } = s;
+  const [lens, Lens] = useState(0),
+    [ratio, focusRatio] = useState(12);
+  const ratioMode = mode === 1 && lens === 2;
+  const { title, type, freqs, cs: noteColors } = musicalData(),
+    cs = ratioMode
+      ? ns.map((n) => ratioColors[ratioIndex(n, tonic)])
+      : noteColors,
     composite = mixColor(cs, mix).toUpperCase();
-  const spelled = ns.map((n) => spelling(n, root, type));
+  const rootName = keyName(root, tonic, scale);
+  const spelled = ns.map((n) => spelling(n, root, type, rootName));
+  const rootLabel = spelling(root, root, type, rootName).label;
   const [panel, show] = useState(""),
     [full, Full] = useState(false),
     [copied, Copying] = useState(false),
     [midi, Midi] = useState("Connect MIDI"),
-    [seq, Seq] = useState<{ ns: number[]; root: number; title: string }[]>([]),
+    [seq, Seq] = useState<
+      {
+        ns: number[];
+        root: number;
+        title: string;
+        tonic: number;
+        scale: string;
+        oct: number;
+      }[]
+    >([]),
     [running, Run] = useState(false),
     [tab, Tab] = useState(0);
   const input = useRef<MIDIAccess | null>(null);
@@ -265,12 +324,50 @@ function App() {
     const shift = (v - oct) * 12;
     set({ oct: v, ns: ns.map((n) => n + shift), root: root + shift });
   }
-  function choose(t: string, r = root) {
+  function choose(t: string, explicitPitch?: number) {
+    Run(false);
+    const isScale = t.endsWith(" scale");
+    const pitch =
+      explicitPitch ??
+      (isScale ? tonic : fit ? chordRoot(t, tonic, scale, root) : pc(root));
+    if (pitch === null) return;
+    const offsets = pattern(t);
+    const r = 12 * oct + pitch - (pitch + Math.max(...offsets) > 24 ? 12 : 0);
+    if (isScale) set({ scale: t.slice(0, -6) });
     select(
-      pattern(t).map((i) => i + r),
+      offsets.map((i) => r + i),
       r,
     );
     close();
+  }
+  function changeKey(nextTonic: number, nextScale: string) {
+    Run(false);
+    const pitch = chordRoot(
+      type,
+      nextTonic,
+      nextScale,
+      root + nextTonic - tonic,
+    );
+    const next = studyChords(nextTonic, nextScale, oct)[0];
+    if (type.endsWith(" scale")) {
+      const r = oct * 12 + nextTonic;
+      set({
+        tonic: nextTonic,
+        scale: nextScale,
+        root: r,
+        ns: pattern(nextScale + " scale").map((i) => r + i),
+      });
+    } else if (chords[type] && pitch !== null) {
+      const offsets = pattern(type);
+      const r = 12 * oct + pitch - (pitch + Math.max(...offsets) > 24 ? 12 : 0);
+      set({
+        tonic: nextTonic,
+        scale: nextScale,
+        root: r,
+        ns: offsets.map((i) => r + i),
+      });
+    } else
+      set({ tonic: nextTonic, scale: nextScale, ns: next.ns, root: next.root });
   }
   function move(v: number) {
     if (root + v >= 12 && root + v <= 83) {
@@ -278,10 +375,11 @@ function App() {
         ns.map((n) => n + v),
         root + v,
       );
-      set({ oct: Math.floor((root + v) / 12) });
+      set({ oct: Math.floor((root + v) / 12), tonic: pc(tonic + v) });
     }
   }
   function changeMode(i: number) {
+    tourChange(false);
     close();
     set({ mode: i });
     Run(false);
@@ -308,7 +406,9 @@ function App() {
       set({
         ns: [...item.ns],
         root: item.root,
-        oct: Math.floor(item.root / 12),
+        oct: item.oct,
+        tonic: item.tonic,
+        scale: item.scale,
       });
     }
     step();
@@ -374,6 +474,7 @@ function App() {
           (i.onmidimessage = (e) => {
             const [a, n, v] = e.data!;
             if ((a & 240) === 144 && v && n >= 12) {
+              tourChange(false);
               set({ oct: Math.floor(n / 12) - 1 });
               toggle(n - 12);
             }
@@ -391,8 +492,10 @@ function App() {
           JSON.stringify(
             {
               title,
+              key: names[tonic] + " " + scale,
+              mapping: ratioMode ? "16 linear ratios" : "12 pitch classes",
               notes: ns.map((n, i) => ({
-                note: label(n),
+                note: spelled[i].label,
                 color: cs[i],
                 hz: freqs[i],
               })),
@@ -413,7 +516,7 @@ function App() {
   }
   const tuningSelect =
     layout === 3 ? (
-      <div className="mt-3 text-sm">Harmonics of {label(root)}</div>
+      <div className="mt-3 text-sm">Harmonics of {rootLabel}</div>
     ) : (
       <select
         aria-label="Tuning system"
@@ -469,19 +572,107 @@ function App() {
       </div>
     </>
   );
+  const detailName = [
+    "Chord details",
+    "Color controls",
+    "Wave controls",
+    "Atlas library",
+  ][mode];
+  const expanded = panel === detailName;
+  const expand = (
+    <button
+      className="expand"
+      onClick={() => show(detailName)}
+      aria-haspopup="dialog"
+    >
+      {["Details", "Palette", "Controls", "Library"][mode]}
+      <ChevronDown />
+    </button>
+  );
+  const keyButton = (
+    <button className="key-link" onClick={() => show("Key & mode")}>
+      Key · {names[tonic]} {scale}
+      <ChevronDown />
+    </button>
+  );
+  const available = (t: string) =>
+    !fit || t.endsWith(" scale") || fittingRoots(t, tonic, scale).length > 0;
+  const keySettings = (
+    <>
+      <div className="key-fields">
+        <label>
+          Tonic
+          <select
+            aria-label="Key tonic"
+            value={tonic}
+            onChange={(e) => changeKey(+e.target.value, scale)}
+          >
+            {names.map((n, i) => (
+              <option value={i} key={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Scale or mode
+          <select
+            aria-label="Key scale"
+            value={scale}
+            onChange={(e) => changeKey(tonic, e.target.value)}
+          >
+            {scales.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="key-strip">
+        {keyPitches(tonic, scale).map((n) => (
+          <span key={n} style={{ color: colors[n] }}>
+            {keyName(n, tonic, scale)}
+          </span>
+        ))}
+      </div>
+      <div className="row">
+        Keep chords in key
+        <Switch
+          name="Keep chords in key"
+          on={fit}
+          change={() => {
+            if (
+              !fit &&
+              !ns.every((n) => keyPitches(tonic, scale).includes(pc(n)))
+            )
+              changeKey(tonic, scale);
+            set({ fit: !fit });
+          }}
+        />
+      </div>
+    </>
+  );
   const studioList = (
     <div className="choices">
-      {(tab ? scales.map((s) => s + " scale") : Object.keys(chords)).map(
-        (t) => (
+      {(tab ? scales.map((s) => s + " scale") : Object.keys(chords))
+        .filter(available)
+        .slice(0, mode === 3 && !panel ? 8 : undefined)
+        .map((t) => (
           <button
             className={type === t ? "chosen" : ""}
             key={t}
+            aria-label={t.replace(" scale", "")}
             onClick={() => choose(t)}
           >
             {t.replace(" scale", "")}
+            {!tab && fit && (
+              <small
+                style={{ color: colors[chordRoot(t, tonic, scale, root)!] }}
+              >
+                {keyName(chordRoot(t, tonic, scale, root)!, tonic, scale)}
+              </small>
+            )}
           </button>
-        ),
-      )}
+        ))}
     </div>
   );
   const tabs = (
@@ -502,16 +693,117 @@ function App() {
       aria-label="Select root"
       value={pc(root)}
       onChange={(e) => {
+        if (fit && chords[type]) {
+          choose(type, Number(e.target.value));
+          return;
+        }
+        if (fit && type.endsWith(" scale")) {
+          changeKey(+e.target.value, scale);
+          return;
+        }
         const r = 12 * oct + Number(e.target.value);
         select(ns.length ? ns.map((n) => n + r - root) : [r], r);
       }}
     >
       {names.map((v, i) => (
-        <option key={v} value={i}>
-          {v}
+        <option
+          key={v}
+          value={i}
+          disabled={
+            !!(
+              fit &&
+              chords[type] &&
+              !fittingRoots(type, tonic, scale).includes(i)
+            )
+          }
+        >
+          {keyName(i, tonic, scale)}
         </option>
       ))}
     </select>
+  );
+  const metrics = (
+    <dl>
+      {[
+        ["Root", ns.length ? rootLabel : "—"],
+        ["Frequency", ns.length ? hz(root).toFixed(2) + " Hz" : "—"],
+        ["Structure", spelled.map((v) => v.degree).join(" · ") || "—"],
+        [
+          "Intervals",
+          ns
+            .slice(1)
+            .map((n, i) => intervals[n - ns[i]] || n - ns[i] + " st")
+            .join(" + ") || "—",
+        ],
+      ].map(([k, v]) => (
+        <div key={k}>
+          <dt>{k}</dt>
+          <dd>{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+  const paletteKeys = (
+    <div className="palette-keys" aria-label="Chords by color">
+      {studyChords(tonic, scale, oct).map((item) => (
+        <button
+          key={item.root}
+          title={item.title}
+          aria-label={"Select " + item.title}
+          style={{
+            background: ratioMode
+              ? ratioColors[ratioIndex(item.root, tonic)]
+              : colors[pc(item.root)],
+          }}
+          onClick={() => {
+            Run(false);
+            select(item.ns, item.root);
+            close();
+          }}
+        >
+          {keyName(item.root, tonic, scale)}
+        </button>
+      ))}
+    </div>
+  );
+  const lenses = (
+    <div className="lenses">
+      {["12 hues", "Fifths star", "16 ratios"].map((name, i) => (
+        <button
+          key={i}
+          aria-pressed={lens === i}
+          onClick={() => {
+            Lens(i);
+            set({ layout: 0, rotation: 0 });
+          }}
+        >
+          {name}
+        </button>
+      ))}
+    </div>
+  );
+  const source = (
+    <button className="source" onClick={() => show("Music & color")}>
+      How the wheels work <Info />
+    </button>
+  );
+  const relationships = (
+    <>
+      {" "}
+      <div className="category">Color relationships</div>
+      <div className="choices">
+        {Object.entries({
+          Complement: [0, 6],
+          Analogous: [0, 1, 2],
+          Triadic: [0, 4, 8],
+          Tetradic: [0, 3, 6, 9],
+        }).map(([k, v]) => (
+          <button key={k} onClick={() => select(v.map((n) => n + root))}>
+            {k}
+          </button>
+        ))}
+      </div>
+    </>
   );
   const left = (
     <aside className="left">
@@ -541,70 +833,116 @@ function App() {
           <h2>
             Color <i>study.</i>
           </h2>
-          <p>Each semitone moves one step around a twelve-color palette.</p>
+          {lenses}
+          {!compact && (
+            <p>
+              {
+                [
+                  "The inner mask marks your scale. Each semitone turns the palette by 30°.",
+                  "Seven semitones trace a star. Twelve pure fifths overshoot seven octaves by 23.46 cents.",
+                  "Select a band to compare its ratio with the nearest piano note. The two dots orbit at that ratio.",
+                ][lens]
+              }
+            </p>
+          )}
         </>
       ) : (
         <>
           <h2>
             Harmonic <i>atlas.</i>
           </h2>
-          {rootSelect}
-          {tabs}
-          {studioList}
+          {!compact && (
+            <>
+              {keyButton}
+              {rootSelect}
+              {tabs}
+              {studioList}
+              <button className="more" onClick={() => show(detailName)}>
+                Browse all {tab ? "scales" : "chords"} <ChevronRight />
+              </button>
+            </>
+          )}
         </>
       )}
-      {mode !== 3 && (
+      {mode === 0 && (
+        <Showcase
+          openKey={() => show("Key & mode")}
+          playing={tour}
+          auto={tourChange}
+          stopProgression={() => Run(false)}
+        />
+      )}
+      {(mode !== 3 || compact) && (
         <>
           <hr />
-          {chordButton}
-          {chips}
+          <div className="chord-line">
+            {chordButton}
+            {compact && expand}
+          </div>
+          {(!compact || ns.length <= 6) && chips}
+          {mode === 1 && (
+            <>
+              {keyButton}
+              {paletteKeys}
+            </>
+          )}
+          {compact && mode === 3 && (
+            <div className="atlas-pick">
+              {rootSelect}
+              <select
+                aria-label="Atlas example"
+                value={type}
+                onChange={(e) => choose(e.target.value)}
+              >
+                <option disabled value={type}>
+                  Choose a chord or scale
+                </option>
+                {[...Object.keys(chords), ...scales.map((k) => k + " scale")]
+                  .filter(available)
+                  .map((k) => (
+                    <option key={k}>{k}</option>
+                  ))}
+              </select>
+            </div>
+          )}
         </>
       )}
       {mode === 0 && (
         <>
-          <dl>
-            {[
-              ["Root", ns.length ? label(root) : "—"],
-              ["Frequency", ns.length ? hz(root).toFixed(2) + " Hz" : "—"],
-              ["Structure", spelled.map((v) => v.degree).join(" · ") || "—"],
-              [
-                "Intervals",
-                ns
-                  .slice(1)
-                  .map((n, i) => intervals[n - ns[i]] || n - ns[i] + " st")
-                  .join(" + ") || "—",
-              ],
-            ].map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-          </dl>
+          {!compact && ns.length <= 6 && metrics}
+          {!compact && ns.length > 6 && expand}
         </>
       )}
       {mode === 1 && (
         <>
-          <div className="category">Color relationships</div>
-          <div className="choices">
-            {Object.entries({
-              Complement: [0, 6],
-              Analogous: [0, 1, 2],
-              Triadic: [0, 4, 8],
-              Tetradic: [0, 3, 6, 9],
-            }).map(([k, v]) => (
-              <button key={k} onClick={() => select(v.map((n) => n + root))}>
-                {k}
-              </button>
-            ))}
-          </div>
+          {!compact && (
+            <>
+              {lens === 2 ? (
+                <div className="choices">
+                  {[0, 4, 8, 12].map((i) => (
+                    <button
+                      key={i}
+                      style={{ color: ratioColors[i] }}
+                      onClick={() => focusRatio(i)}
+                    >
+                      {1 + i / 16}×
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                relationships
+              )}
+              {source}
+            </>
+          )}
         </>
       )}
     </aside>
   );
-  const right = (
+  const noteLimit = mode === 3 ? 4 : 6;
+  const right = (expanded = false) => (
     <aside className="right">
-      {mode === 3 && (
+      {mode === 3 && !compact && (
         <>
           {chordButton}
           {chips}
@@ -615,7 +953,13 @@ function App() {
         </>
       )}
       <div className="category flex items-center justify-between">
-        Selected notes
+        {ns.length > noteLimit && !expanded ? (
+          <button className="more-notes" onClick={() => show(detailName)}>
+            All {ns.length} notes <ChevronDown />
+          </button>
+        ) : (
+          "Selected notes"
+        )}
         <button
           className="clear"
           onClick={() => select([])}
@@ -625,7 +969,7 @@ function App() {
         </button>
       </div>
       <div className="notes">
-        {ns.map((n, i) => (
+        {ns.slice(0, expanded ? undefined : noteLimit).map((n, i) => (
           <button
             key={n}
             title={"Remove " + label(n)}
@@ -655,6 +999,7 @@ function App() {
       {blend}
       {mode === 1 ? (
         <>
+          <PaletteStudy palette={cs} />
           <div
             className="gradient"
             style={{
@@ -689,9 +1034,13 @@ function App() {
       ) : (
         <>
           <hr />
-          <div className="category">Frequency spectrum</div>
-          <SpectrumPlot freqs={freqs} />
-          <hr />
+          {(mode !== 3 || expanded) && (
+            <>
+              <div className="category">Frequency spectrum</div>
+              <SpectrumPlot freqs={freqs} />
+              <hr />
+            </>
+          )}
           <div className="category">Tuning system</div>
           {tuningSelect}
         </>
@@ -699,7 +1048,7 @@ function App() {
     </aside>
   );
   return (
-    <div className={"app m" + mode}>
+    <div className={"app m" + mode + (compact ? " compact" : " desktop")}>
       <div
         className="ambient"
         style={{
@@ -714,6 +1063,7 @@ function App() {
           className="logo"
           onClick={() => {
             set(initial);
+            tourChange(!matchMedia("(prefers-reduced-motion: reduce)").matches);
             Run(false);
           }}
         >
@@ -783,45 +1133,72 @@ function App() {
         transition={{ duration: 0.42 }}
       >
         {mode === 2 ? (
-          <Physics />
+          <Physics compact={compact} expand={expand} target={waveTarget} />
         ) : (
           <>
             {mode !== 4 && left}
             <section className="scene">
-              <Wheel />
+              {ratioMode ? (
+                <RatioWheel index={ratio} focus={focusRatio} />
+              ) : (
+                <Wheel star={mode === 1 && lens === 1} />
+              )}
               {mode !== 4 && (
                 <div className="controls">
-                  <button
-                    aria-label="Reset view"
-                    title="Reset view"
-                    onClick={() =>
-                      set({
-                        rotation: 0,
-                        layout: 0,
-                        glow: 1,
-                        particles: true,
-                        waves: true,
-                      })
-                    }
-                  >
-                    <RotateCcw />
-                  </button>
-                  <button className="layout" onClick={() => show("Geometry")}>
-                    <Orbit />
-                    {layouts[layout]}
-                    <ChevronDown size={15} />
-                  </button>
-                  <button
-                    aria-label="Visualization settings"
-                    title="Visualization settings"
-                    onClick={() => show("Visualization")}
-                  >
-                    <SlidersHorizontal />
-                  </button>
+                  {mode === 1 && lens === 1 ? (
+                    <>
+                      <button
+                        className="layout"
+                        onClick={() => show("Stacking fifths")}
+                      >
+                        <Orbit />
+                        Compare fifths
+                      </button>
+                      {source}
+                    </>
+                  ) : ratioMode ? (
+                    <>
+                      <RatioListen index={ratio} />
+                      {source}
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        aria-label="Reset view"
+                        title="Reset view"
+                        onClick={() =>
+                          set({
+                            rotation: 0,
+                            layout: 0,
+                            glow: 1,
+                            particles: true,
+                            waves: true,
+                          })
+                        }
+                      >
+                        <RotateCcw />
+                      </button>
+                      <button
+                        className="layout"
+                        onClick={() => show("Geometry")}
+                      >
+                        <Orbit />
+                        {layouts[layout]}
+                        <ChevronDown size={15} />
+                      </button>
+                      <button
+                        aria-label="Visualization settings"
+                        title="Visualization settings"
+                        onClick={() => show("Visualization")}
+                      >
+                        <SlidersHorizontal />
+                      </button>
+                    </>
+                  )}
                 </div>
               )}
             </section>
-            {mode !== 4 && right}
+            {mode !== 4 && !compact && right()}
           </>
         )}
       </motion.main>
@@ -856,12 +1233,109 @@ function App() {
                 <X />
               </button>
             </div>
+            {expanded && (
+              <div className="expanded">
+                {mode === 0 && (
+                  <>
+                    {chips}
+                    {metrics}
+                    <hr />
+                  </>
+                )}
+                {mode === 1 && (
+                  <>
+                    {keyButton}
+                    {relationships}
+                    {source}
+                    <hr />
+                  </>
+                )}
+                {mode === 3 && (
+                  <>
+                    {keySettings}
+                    {rootSelect}
+                    {tabs}
+                    {studioList}
+                    <hr />
+                  </>
+                )}
+                {mode !== 2 && right(true)}
+                {mode === 2 && <div ref={waveRef} />}
+              </div>
+            )}
+            {panel === "Stacking fifths" && <FifthStudy />}
+            {panel === "Music & color" && (
+              <>
+                <p>
+                  Inspired by Jeremy and Ben Wakelin’s{" "}
+                  <a
+                    href="https://www.youtube.com/watch?v=MKaPet3T6Ws"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    conversation on Lighting Mentor
+                  </a>
+                  . These wheels are artistic models. They do not equate sound
+                  with light or predict how eyes respond.
+                </p>
+                <h3>One octave, two maps</h3>
+                <p>
+                  The 12-hue map gives each equal-tempered semitone 30°. The
+                  inner markers show scale degrees. A fifth jumps seven steps,
+                  tracing a star across the twelve pitches. A pure 3:2 fifth is
+                  about 1.96 cents wider.
+                </p>
+                <button
+                  className="primary"
+                  onClick={() => show("Stacking fifths")}
+                >
+                  Compare the fifths
+                </button>
+                <p>
+                  Two pure fifths give 2.25×. Folding back one octave gives
+                  1.125×, the yellow band.
+                </p>
+                <p>
+                  The second wheel divides the space from 1× to 2× into 16 equal
+                  frequency increments. Red anchors the tonic. Green marks 5:4,
+                  blue marks 3:2 and pink marks 7:4. The spectrum has no single
+                  wavelength for magenta, so it bridges the ends of this
+                  palette.
+                </p>
+                <p>
+                  Select 1.75× to see how the harmonic seventh falls 31.17 cents
+                  below the equal-tempered minor seventh. The dots show how many
+                  turns each pitch makes relative to the other. The polygon
+                  snaps your chord to the nearest ratio bands.
+                </p>
+                <p>
+                  Select a color in the key strip to load its diatonic chord.
+                  Tap the flower study to trade background and accent roles
+                  without changing the chord. Export saves the pitch colors and
+                  composite.
+                </p>
+              </>
+            )}
+            {panel === "Key & mode" && (
+              <>
+                {keySettings}
+                <p>
+                  The inner ring marks this scale. Choosing a chord preserves
+                  its root when it fits, or moves to the first matching degree.
+                  Turn off the key filter to explore chromatic chords.
+                </p>
+                <button className="primary" onClick={close}>
+                  Done
+                </button>
+              </>
+            )}
             {panel === "Geometry" &&
               layouts.map((l, i) => (
                 <button
                   className="row"
                   key={i}
                   onClick={() => {
+                    if (mode === 1) Lens(0);
                     set({ layout: i, rotation: 0 });
                     close();
                   }}
@@ -923,6 +1397,19 @@ function App() {
                   The geometry <i>of sound.</i>
                 </h2>
                 <p>
+                  <button
+                    className="source"
+                    onClick={() => show("Music & color")}
+                  >
+                    Music & color · Lighting Mentor <Info />
+                  </button>
+                  <br />
+                  The silent chord studies cycle through voicings in the
+                  selected key. Select a shape to hold it, or use the play icon
+                  beside the shapes to restart the silent tour. Any manual edit
+                  stops the tour.
+                </p>
+                <p>
                   Select notes with the wheel, piano or A W S E D F T G Y H U J
                   K. Sustain keeps your selections. Drag a node onto another
                   pitch to replace it, or drag empty space to rotate.
@@ -954,7 +1441,21 @@ function App() {
             )}
             {panel === "Chord studio" && (
               <>
-                <div className="row">Root{rootSelect}</div>
+                {keySettings}
+                <div className="row">Chord root{rootSelect}</div>
+                {fit && chords[type] && (
+                  <div className="tabs flex-wrap">
+                    {fittingRoots(type, tonic, scale).map((n) => (
+                      <button
+                        key={n}
+                        className={n === pc(root) ? "active" : ""}
+                        onClick={() => choose(type, n)}
+                      >
+                        {keyName(n, tonic, scale)} {type}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {tabs}
                 {studioList}
                 <div className="row">
@@ -1000,7 +1501,9 @@ function App() {
                   Progression
                   <button
                     disabled={!ns.length}
-                    onClick={() => Seq([...seq, { root, ns, title }])}
+                    onClick={() =>
+                      Seq([...seq, { root, ns, title, tonic, scale, oct }])
+                    }
                   >
                     <Plus />
                     Add {title}

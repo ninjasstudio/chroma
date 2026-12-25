@@ -13,6 +13,7 @@ import {
   harmonicNumber,
   sampleCycles,
   pitchFrequency,
+  fifthStep,
 } from "../src/model.ts";
 test("Tuning and harmonic relationships", () => {
   assert.equal(hz(48).toFixed(2), "261.63");
@@ -72,4 +73,46 @@ test("Sampler has headroom and a continuous loop boundary", async () => {
   assert.ok(Math.abs((crossings * rate) / (pcm.length / 2) - hz(48)) < 0.1);
   assert.ok(peak / 32768 < 0.2);
   assert.ok(jump / 32768 < 0.008);
+});
+
+import {
+  keyName,
+  chordRoot,
+  fittingRoots,
+  keyPitches,
+  pc,
+  studyChords,
+  initial,
+} from "../src/model.ts";
+test("Chord qualities choose roots inside the current key", () => {
+  assert.deepEqual(fittingRoots("Minor", 0, "Major"), [2, 4, 9]);
+  assert.equal(chordRoot("Minor", 0, "Major", 48), 2);
+  assert.equal(chordRoot("Minor", 0, "Major", 52), 4);
+  assert.equal(chordRoot("Diminished", 0, "Major", 48), 11);
+  assert.equal(chordRoot("Dominant 13", 0, "Major", 48), 7);
+  assert.equal(chordRoot("Augmented", 0, "Major", 48), null);
+  assert.equal(keyName(3, 0, "Minor"), "E♭");
+  assert.equal(keyName(10, 5, "Major"), "B♭");
+});
+test("All visual studies stay within their key and are recognized", () => {
+  assert.deepEqual(studyChords(0, "Major", 4)[0].ns, initial.ns);
+  for (const scale of scales)
+    for (let tonic = 0; tonic < 12; tonic++) {
+      const allowed = keyPitches(tonic, scale);
+      const studies = studyChords(tonic, scale, 4);
+      assert.ok(studies.length > 0);
+      for (const study of studies) {
+        assert.ok(study.ns.every((n) => allowed.includes(pc(n))));
+        assert.equal(identify(study.ns, study.root), study.type);
+      }
+    }
+});
+
+test("Fifths fold into the octave and retain the Pythagorean comma", () => {
+  assert.equal(fifthStep(2).ratio, 9 / 8);
+  assert.equal(fifthStep(12).tempered, 0);
+  assert.equal(fifthStep(12).ratio, 531441 / 524288);
+  assert.equal(fifthStep(12).cents.toFixed(2), "23.46");
+  for (let i = 0; i <= 12; i++)
+    assert.ok(Math.abs(2 ** fifthStep(i).pure - fifthStep(i).ratio) < 1e-12);
 });

@@ -6,6 +6,10 @@ Use Node 24 and run `npm ci` followed by `npm run dev`. Build with `npm run buil
 
 ## Explore
 
+- Harmony opens with a silent tour of extended chords in C major. The inner ring shows the scale. Choose a miniature shape to inspect it, or pause and resume the tour. Reduced motion starts paused.
+- Change the key independently of the chord root. With the key filter on, chord edits keep the current root when all notes fit, otherwise they move to the first matching scale degree. From C major, selecting Minor gives D minor and Dominant 7 gives G7. Direct piano and wheel edits remain unrestricted.
+- In Spectrum, select a key swatch to explore its chord. Rotate the floral study to exchange background and accent colors. Open **Fifths star → Compare fifths** and drag to 12 to see the gap between pure and tempered tuning.
+
 - Select notes on the wheel or piano. The computer keys A W S E D F T G Y H U J K cover one octave. Sustain latches note selections. Drag a selected node to replace a pitch. Drag the background to rotate.
 - Open the chord name to transpose, invert, choose extensions, and add snapshots to a progression. The geometry selector switches diagrams.
 - Sound starts off. Play chord enables playback. Use the waveform icon for volume and optional Web MIDI input on a secure origin. Ambient loops the current voicing.
@@ -16,6 +20,10 @@ Use Node 24 and run `npm ci` followed by `npm run dev`. Build with `npm run buil
 ## Visualizing pitch
 
 The canvas assigns a separate oscillator to each selected pitch. The visual clock advances at 1/1024 of the audio frequency so that octaves move at a 2:1 ratio. Notes enter and decay independently. Their waves interfere along the perimeter and displace a field of up to 4,600 particles. Pitch hues are an artistic mapping. Reduced motion freezes time while keeping the diagram interactive.
+
+## Color and tuning
+
+Inspired by [Jeremy and Ben Wakelin’s discussion on Lighting Mentor](https://www.youtube.com/watch?v=MKaPet3T6Ws), the 16-band study divides an octave into linear frequency increments of 1/16. Red, green, blue and pink mark 1, 5/4, 3/2 and 7/4. The comparison diagram projects these colors onto logarithmic angles so equal ratios subtend equal angles. Two pure fifths fold to 9/8, shown in yellow. Twelve pure fifths divided by seven octaves give 531441/524288, about 23.46 cents sharp. Twelve equal-tempered fifths of 700 cents close exactly. These palettes are artistic conventions, not physical conversions between sound and light.
 
 ## Contributions and releases
 

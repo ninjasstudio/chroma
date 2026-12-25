@@ -6,6 +6,8 @@ import { motion, useReducedMotion } from "motion/react";
 import {
   arr,
   colors,
+  keyPitches,
+  keyName,
   names,
   flats,
   pc,
@@ -89,8 +91,9 @@ function Field({ palette }: { palette: string[] }) {
   }, [palette.join(), speed]);
   return <div className="field" ref={ref} />;
 }
-export function Wheel() {
-  const { ns, root, oct, layout, rotation, tuning, glow, mode } = useStore(),
+export function Wheel({ star = false }: { star?: boolean }) {
+  const { ns, root, oct, layout, rotation, tuning, glow, mode, tonic, scale } =
+      useStore(),
     reduce = useReducedMotion();
   const [hover, H] = useState<number | null>(null),
     drag = useRef<{
@@ -101,6 +104,9 @@ export function Wheel() {
       rot: number;
     } | null>(null);
   const order = arr(12).map((i) => pc(i * ([1, 7, 5][layout] || 1)));
+  const scaleSteps = keyPitches(tonic, scale);
+  const ring = (pitch: number) =>
+    point(order.indexOf(pc(pitch)) + rotation, 156);
   const palette = order.map(
     (i) =>
       colors[layout === 3 ? pc(root + Math.round(12 * Math.log2(i + 1))) : i],
@@ -269,6 +275,57 @@ export function Wheel() {
             )),
           )}
         </g>
+        {layout < 3 && (
+          <g pointerEvents="none">
+            {star && (
+              <polygon
+                points={arr(12)
+                  .map((i) =>
+                    point(order.indexOf(pc(tonic + 7 * i)) + rotation, 258),
+                  )
+                  .join(" ")}
+                fill="none"
+                stroke="#ffebca"
+                opacity=".72"
+                strokeWidth="1.45"
+                className="star-trace"
+              />
+            )}
+            <polygon
+              points={scaleSteps.map(ring).join(" ")}
+              fill="none"
+              stroke="#ffffff48"
+              strokeDasharray="3 6"
+            />
+            {scaleSteps.map((n, i) => {
+              const [x, y] = ring(n);
+              return (
+                <g key={i} transform={"translate(" + x + " " + y + ")"}>
+                  <circle
+                    r={i === 0 ? 10 : 6.5}
+                    fill="#0b0c11"
+                    stroke={colors[n]}
+                    opacity=".85"
+                  />
+                  <circle
+                    r={ns.some((k) => pc(k) === n) ? 5 : 2}
+                    fill={colors[n]}
+                  />
+                  <text
+                    x={x * 0.14}
+                    y={y * 0.14}
+                    dy=".34em"
+                    textAnchor="middle"
+                    fontSize="12"
+                    fill="#ffffffaa"
+                  >
+                    {i + 1}
+                  </text>
+                </g>
+              );
+            })}
+          </g>
+        )}
         {layout === 4 &&
           ids.map((i) =>
             ids
@@ -446,7 +503,7 @@ export function Wheel() {
                   ? "×" + (i + 1)
                   : layout === 5
                     ? label(n)
-                    : names[pc(n)]}
+                    : keyName(n, tonic, scale)}
               </text>
             </motion.g>
           );

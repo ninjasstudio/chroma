@@ -74,15 +74,38 @@ export function notation(type: string) {
     ? Scale.get("C " + type.slice(0, -6).toLowerCase()).intervals
     : Chord.get("C" + chords[type]).intervals;
 }
+const patterns = new Map<string, number[]>();
 export function pattern(type: string) {
-  return notation(type).map((i) => Note.midi(Note.transpose("C4", i))! - 60);
+  let offsets = patterns.get(type);
+  if (!offsets) {
+    offsets = notation(type).map(
+      (i) => Note.midi(Note.transpose("C4", i))! - 60,
+    );
+    patterns.set(type, offsets);
+  }
+  return offsets;
 }
-export function spelling(n: number, root: number, type: string) {
+export function keyName(n: number, tonic: number, scale: string) {
+  const degree = pattern(scale + " scale").findIndex(
+    (i) => pc(tonic + i) === pc(n),
+  );
+  if (degree < 0 || scale === "Chromatic") return names[pc(n)];
+  const interval = notation(scale + " scale")[degree];
+  return Note.transpose(names[tonic].replace("♯", "#"), interval)
+    .replaceAll("#", "♯")
+    .replaceAll("b", "♭");
+}
+export function spelling(
+  n: number,
+  root: number,
+  type: string,
+  rootName = names[pc(root)],
+) {
   const tone = notation(type).find(
     (v) => pc(Note.midi(Note.transpose("C4", v))! - 60) === pc(n - root),
   );
   const name = tone
-    ? Note.transpose(names[pc(root)].replace("♯", "#"), tone)
+    ? Note.transpose(rootName.replaceAll("♯", "#").replaceAll("♭", "b"), tone)
         .replaceAll("#", "♯")
         .replaceAll("b", "♭")
     : names[pc(n)];
@@ -141,8 +164,79 @@ export const layouts = [
   "Spiral of octaves",
 ];
 export const modes = ["Harmony", "Spectrum", "Physics", "Atlas", "Ambient"];
+// The key remains independent of the active chord root. Test every chord
+// tone, including compound intervals, against the selected scale.
+export function keyPitches(tonic: number, scale: string) {
+  return pattern(scale + " scale").map((i) => pc(tonic + i));
+}
+
+export function fittingRoots(type: string, tonic: number, scale: string) {
+  const pitches = keyPitches(tonic, scale);
+  const offsets = pattern(type);
+  return pitches.filter(
+    (r) => offsets.length && offsets.every((i) => pitches.includes(pc(r + i))),
+  );
+}
+
+export function chordRoot(
+  type: string,
+  tonic: number,
+  scale: string,
+  current: number,
+) {
+  const choices = fittingRoots(type, tonic, scale);
+  return choices.includes(pc(current)) ? pc(current) : (choices[0] ?? null);
+}
+
+export function studyChords(tonic: number, scale: string, oct: number) {
+  const preference = [
+    "Dominant 13",
+    "Major 9",
+    "Minor 9",
+    "Half-diminished",
+    "Major 7",
+    "Minor 7",
+    "Dominant 7",
+    "Diminished 7",
+    "Major 6",
+    "Minor 6",
+    "Major",
+    "Minor",
+    "Diminished",
+    "Augmented",
+    "Suspended 2",
+    "Suspended 4",
+  ];
+  const options = preference.map((type) => ({
+    type,
+    roots: fittingRoots(type, tonic, scale),
+  }));
+  return keyPitches(tonic, scale)
+    .slice(0, 7)
+    .flatMap((pitch, i) => {
+      const valid = options.filter((o) => o.roots.includes(pitch));
+      if (!valid.length) return [];
+      const type = valid[0].type;
+      const offsets = pattern(type);
+      const root =
+        oct * 12 + pitch - (pitch + Math.max(...offsets) > 24 ? 12 : 0);
+      return [
+        {
+          root,
+          type,
+          title: keyName(pitch, tonic, scale) + " " + type,
+          ns: offsets.map((n) => n + root),
+          degree: i + 1,
+        },
+      ];
+    });
+}
+
 export const initial = {
-  ns: [48, 52, 55],
+  tonic: 0,
+  scale: "Major",
+  fit: true,
+  ns: [48, 52, 55, 59, 62],
   root: 48,
   oct: 4,
   layout: 0,
@@ -234,4 +328,17 @@ export function pitchFrequency(
   return (
     (layout === 3 && harmonicNumber(n, root) * hz(root)) || hz(n, tuning, root)
   );
+}
+
+// Fold each fifth into one octave, retaining the pure tuning's accumulated error.
+export function fifthStep(step: number) {
+  const tempered = ((7 * step) % 12) / 12;
+  const drift = step * (Math.log2(1.5) - 7 / 12);
+  const pure = (tempered + drift) % 1;
+  return {
+    tempered,
+    pure,
+    ratio: 1.5 ** step / 2 ** Math.floor(step * Math.log2(1.5)),
+    cents: 1200 * drift,
+  };
 }
